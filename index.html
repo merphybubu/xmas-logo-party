@@ -295,6 +295,8 @@
     }
   </style>
 
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 </head>
 <body>
   <div class="snow-container" id="snow"></div>
@@ -316,7 +318,7 @@
       <span>🎵 聖誕背景音樂：</span>
       <audio id="bgmPlayer" loop controls style="height:32px; flex:1;"></audio>
       <span id="roomBadge" class="badge gold">房間：XMAS2026</span>
-      <span id="syncBadge" class="badge">本機即時同步</span>
+      <span id="syncBadge" class="badge">連線檢查中...</span>
     </div>
 
     <!-- 1. 玩家加入介面 -->
@@ -336,7 +338,7 @@
 
           <div class="row" style="margin-top:16px;">
             <button onclick="joinGame()">✅ 加入派對</button>
-            <button class="secondary" style="color:#1f2937;" onclick="addDemoPlayers()">➕ 加入 2 位測試夥伴</button>
+            <button id="demoPlayersBtn" class="secondary hidden" style="color:#1f2937;" onclick="addDemoPlayers()">➕ 加入 2 位測試夥伴</button>
           </div>
           <p id="joinStatus" style="color:#15803d; font-weight:700;"></p>
         </div>
@@ -355,23 +357,31 @@
     <section id="tab-play" class="hidden">
       <div class="grid-2">
         <div class="panel" style="text-align:center;">
-          <div class="row" style="justify-content:space-between;">
-            <span id="playQProgress" class="badge">等待管理者開始題目</span>
-            <span id="playStepBadge" class="badge gold">縮放階段 -</span>
-            <span id="playPointsBadge" class="badge red">滿分 -</span>
+          <div id="playWaitingBox" style="padding:48px 16px;">
+            <div style="font-size:3rem;">⏳🎄</div>
+            <h2 style="margin:12px 0 6px;">等待管理者開始題目…</h2>
+            <p style="color:#64748b; margin:0;">題目開始後，這裡會出現品牌 Logo 的局部畫面！</p>
           </div>
 
-          <h2 style="margin:12px 0 6px;">這是哪一個台灣品牌？</h2>
-          <div class="logo-stage">
-            <img id="playLogoImg" alt="猜猜這是哪個品牌" src="" />
-          </div>
-          <p id="playHintText" style="color:#475569; min-height:24px; font-weight:700;"></p>
+          <div id="playActiveBox" class="hidden">
+            <div class="row" style="justify-content:space-between;">
+              <span id="playQProgress" class="badge">第 1 題</span>
+              <span id="playStepBadge" class="badge gold">縮放階段 -</span>
+              <span id="playPointsBadge" class="badge red">滿分 -</span>
+            </div>
 
-          <div class="row" style="justify-content:center; margin-top:10px;">
-            <input id="answerInput" placeholder="輸入品牌名稱後送出！" style="max-width:260px;" />
-            <button onclick="submitAnswer()">🚀 送出答案</button>
+            <h2 style="margin:12px 0 6px;">這是哪一個台灣品牌？</h2>
+            <div class="logo-stage">
+              <img id="playLogoImg" alt="猜猜這是哪個品牌" src="" />
+            </div>
+            <p id="playHintText" style="color:#475569; min-height:24px; font-weight:700;"></p>
+
+            <div class="row" style="justify-content:center; margin-top:10px;">
+              <input id="answerInput" placeholder="輸入品牌名稱後送出！" style="max-width:260px;" />
+              <button onclick="submitAnswer()">🚀 送出答案</button>
+            </div>
+            <p id="answerFeedback" style="font-weight:800; min-height:24px; margin-top:8px;"></p>
           </div>
-          <p id="answerFeedback" style="font-weight:800; min-height:24px; margin-top:8px;"></p>
         </div>
 
         <div class="panel">
@@ -444,6 +454,7 @@
           <button class="secondary" style="color:#1f2937;" onclick="hostRevealAnswer()">👀 公布答案</button>
           <button class="secondary" style="color:#1f2937;" onclick="hostNextQuestion()">⏭️ 下一題</button>
           <button class="danger" onclick="hostTriggerGiftDraw()">🎲 開始交換禮物輪轉抽籤</button>
+          <button id="toggleDemoBtn" class="secondary" style="color:#1f2937;" onclick="toggleDemoButton()">🧪 測試者按鈕：關閉</button>
         </div>
       </div>
 
@@ -609,6 +620,7 @@
       currentQIndex: 0,
       currentStep: 0,
       questionActive: false,
+      showDemoButton: false,
       questionSolvedBy: null,
       stepStartTime: Date.now(),
       giftQuestions: ['這個禮物的顏色是什麼？', '它適合什麼場合使用？', '用三個字形容收到它的人'],
@@ -622,6 +634,74 @@
     let adminLoggedIn = false;
     let pendingUploadImage = '';
     let currentPhotoContext = null;
+
+    // ======== Firebase Realtime Database 跨裝置連線設定 ========
+    // 請將 databaseURL 換成你在 Firebase 建立 Realtime Database 後看到的網址
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyCct4JSfXIbOW0c23sr627nL_vmroXXX5U",
+      authDomain: "xmas-party-beb5d.firebaseapp.com",
+      databaseURL: "https://xmas-party-beb5d-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "xmas-party-beb5d",
+      storageBucket: "xmas-party-beb5d.firebasestorage.app",
+      messagingSenderId: "870885743317",
+      appId: "1:870885743317:web:02853a7588df8957fe605c"
+    };
+
+    let db = null;
+    let activeRoomRef = null;
+    let activeTauntRef = null;
+    let lastTauntId = null;
+
+    function initFirebaseSync() {
+      const badge = document.getElementById('syncBadge');
+      try {
+        if (window.firebase && FIREBASE_CONFIG.databaseURL && !FIREBASE_CONFIG.databaseURL.includes('YOUR_DB')) {
+          if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+          db = firebase.database();
+          bindRoomListeners(state.room || 'XMAS2026');
+          badge.textContent = '🌐 雲端即時連線中';
+          badge.className = 'badge gold';
+          return;
+        }
+      } catch (err) {
+        console.warn('Firebase 初始化失敗，改用本機同步：', err);
+      }
+      badge.textContent = '💻 本機即時同步';
+    }
+
+    function bindRoomListeners(roomCode) {
+      if (!db) return;
+      const cleanRoom = (roomCode || 'XMAS2026').replace(/[.#$\[\]]/g, '_');
+      if (activeRoomRef) activeRoomRef.off();
+      if (activeTauntRef) activeTauntRef.off();
+
+      activeRoomRef = db.ref('rooms/' + cleanRoom + '/state');
+      activeRoomRef.on('value', (snap) => {
+        const remoteState = snap.val();
+        if (remoteState) {
+          state = {
+            ...defaultState,
+            ...remoteState,
+            players: Array.isArray(remoteState.players) ? remoteState.players : [],
+            questions: Array.isArray(remoteState.questions) ? remoteState.questions : defaultState.questions,
+            giftQuestions: Array.isArray(remoteState.giftQuestions) ? remoteState.giftQuestions : defaultState.giftQuestions,
+            photoWall: Array.isArray(remoteState.photoWall) ? remoteState.photoWall : [],
+            theme: { ...defaultState.theme, ...(remoteState.theme || {}) }
+          };
+          localStorage.setItem('xmas_logo_state', JSON.stringify(state));
+          renderAll();
+        }
+      });
+
+      activeTauntRef = db.ref('rooms/' + cleanRoom + '/taunt');
+      activeTauntRef.on('value', (snap) => {
+        const t = snap.val();
+        if (t && t.id && t.id !== lastTauntId) {
+          lastTauntId = t.id;
+          showTaunt(t.winnerName, t.winnerAvatar, t.points, t.answerTitle);
+        }
+      });
+    }
 
     const channel = ('BroadcastChannel' in window) ? new BroadcastChannel('xmas_logo_party') : null;
     if (channel) {
@@ -638,7 +718,23 @@
     function saveAndBroadcast() {
       localStorage.setItem('xmas_logo_state', JSON.stringify(state));
       if (channel) channel.postMessage({ type: 'SYNC_STATE', state });
+      if (db) {
+        const cleanRoom = (state.room || 'XMAS2026').replace(/[.#$\[\]]/g, '_');
+        bindRoomListeners(cleanRoom);
+        db.ref('rooms/' + cleanRoom + '/state').set(state).catch((err) => console.error(err));
+      }
       renderAll();
+    }
+
+    function broadcastTaunt(winnerName, winnerAvatar, points, answerTitle) {
+      showTaunt(winnerName, winnerAvatar, points, answerTitle);
+      if (channel) channel.postMessage({ type: 'TAUNT', winnerName, winnerAvatar, points, answerTitle });
+      if (db) {
+        const cleanRoom = (state.room || 'XMAS2026').replace(/[.#$\[\]]/g, '_');
+        const tauntPayload = { id: Date.now() + '_' + Math.random().toString(36).slice(2, 6), winnerName, winnerAvatar, points, answerTitle };
+        lastTauntId = tauntPayload.id;
+        db.ref('rooms/' + cleanRoom + '/taunt').set(tauntPayload).catch((err) => console.error(err));
+      }
     }
 
     // ======== 欠揍挑釁音效 (Web Audio) ========
@@ -689,8 +785,12 @@
         document.getElementById('adminGateMsg').textContent = '';
         switchTab('admin');
       } else {
-        document.getElementById('adminGateMsg').textContent = '只有開發者知道密碼喔！';
+        document.getElementById('adminGateMsg').textContent = '密碼錯誤，請重新輸入。';
       }
+    }
+    function toggleDemoButton() {
+      state.showDemoButton = !state.showDemoButton;
+      saveAndBroadcast();
     }
     function logoutAdmin() {
       adminLoggedIn = false;
@@ -825,8 +925,7 @@
         document.getElementById('answerInput').value = '';
         document.getElementById('answerFeedback').textContent = `🎉 答對了！獲得 +${earned} 分！`;
         saveAndBroadcast();
-        showTaunt(p.name, p.avatar, earned, q.title);
-        if (channel) channel.postMessage({ type: 'TAUNT', winnerName: p.name, winnerAvatar: p.avatar, points: earned, answerTitle: q.title });
+        broadcastTaunt(p.name, p.avatar, earned, q.title);
       } else {
         document.getElementById('answerFeedback').textContent = '❌ 差一點點！再觀察看看或等下一段放大！';
       }
@@ -980,9 +1079,18 @@
       document.getElementById('joinedList').innerHTML = state.players
         .map(p => `<span class="badge" style="display:flex;align-items:center;gap:6px;"><img class="avatar-sm" style="width:22px;height:22px;" src="${p.avatar}"/>${p.name}</span>`).join('');
 
-      // 猜題區（不洩漏題庫清單）
+      // 控制「加入 2 位測試夥伴」按鈕是否顯示（僅管理者可開啟）
+      const demoBtn = document.getElementById('demoPlayersBtn');
+      if (demoBtn) demoBtn.classList.toggle('hidden', !state.showDemoButton);
+      const toggleDemoEl = document.getElementById('toggleDemoBtn');
+      if (toggleDemoEl) toggleDemoEl.textContent = state.showDemoButton ? '🧪 測試者按鈕：開啟' : '🧪 測試者按鈕：關閉';
+
+      // 猜題區（未開始前完全隱藏題目與圖片框，不洩漏題庫）
       const q = state.questions[state.currentQIndex];
-      if (q && state.questionActive) {
+      const showActiveQ = Boolean(q && state.questionActive);
+      document.getElementById('playWaitingBox').classList.toggle('hidden', showActiveQ);
+      document.getElementById('playActiveBox').classList.toggle('hidden', !showActiveQ);
+      if (showActiveQ) {
         document.getElementById('playQProgress').textContent = `第 ${state.currentQIndex + 1} 題 / 共 ${state.questions.length} 題`;
         document.getElementById('playStepBadge').textContent = state.currentStep >= q.steps - 1 ? '完整圖片' : `放大第 ${state.currentStep + 1} / ${q.steps} 段`;
         document.getElementById('playPointsBadge').textContent = `最高 ${q.maxPoints} 分`;
@@ -1084,6 +1192,7 @@
         </div>`).join('');
     }
 
+    initFirebaseSync();
     renderAll();
   </script>
 </body>
