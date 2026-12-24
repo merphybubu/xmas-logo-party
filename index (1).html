@@ -1,0 +1,1545 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>🎄 台灣品牌 Logo 猜猜樂＆聖誕交換禮物派對</title>
+  <style>
+    :root {
+      --primary: #14532d;      /* 聖誕松針綠 */
+      --accent: #facc15;       /* 暖金色 */
+      --danger: #dc2626;       /* 聖誕紅 */
+      --card-bg: rgba(255, 255, 255, 0.96);
+      --text-dark: #1f2937;
+      --bg-image: none;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
+      color: #fff;
+      background-color: var(--primary);
+      background-image:
+        var(--bg-image),
+        radial-gradient(circle at top, #166534, #052e16 70%);
+      background-size: cover;
+      background-position: center;
+      background-attachment: fixed;
+      overflow-x: hidden;
+    }
+    /* 下雪特效 */
+    .snow-container {
+      position: fixed; inset: 0; pointer-events: none; z-index: 1; overflow: hidden;
+    }
+    .snowflake {
+      position: absolute; top: -10px; color: rgba(255,255,255,0.8);
+      font-size: 14px; animation: fall linear infinite;
+    }
+    @keyframes fall {
+      to { transform: translateY(105vh) rotate(360deg); }
+    }
+
+    header {
+      position: relative; z-index: 2;
+      display: flex; flex-wrap: wrap; gap: 10px;
+      align-items: center; justify-content: space-between;
+      padding: 14px 20px;
+      background: rgba(5, 46, 22, 0.85);
+      border-bottom: 2px solid var(--accent);
+      backdrop-filter: blur(6px);
+    }
+    header h1 { margin: 0; font-size: 1.25rem; color: var(--accent); }
+    .nav-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+    button, .btn {
+      border: 0; border-radius: 12px; padding: 9px 14px;
+      font-weight: 700; cursor: pointer; font-family: inherit;
+      background: var(--accent); color: #1f2937;
+      transition: transform .12s ease, opacity .12s ease;
+    }
+    button:hover { transform: translateY(-1px); opacity: 0.95; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+    button.secondary { background: rgba(255,255,255,0.18); color: #fff; border: 1px solid rgba(255,255,255,0.3); }
+    button.danger { background: var(--danger); color: #fff; }
+    button.success { background: #16a34a; color: #fff; }
+
+    main {
+      position: relative; z-index: 2;
+      max-width: 1120px; margin: 20px auto; padding: 0 16px 40px;
+    }
+    .panel {
+      background: var(--card-bg); color: var(--text-dark);
+      border-radius: 20px; padding: 20px;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.32);
+      margin-bottom: 18px;
+    }
+    .hidden { display: none !important; }
+    .grid-2 { display: grid; grid-template-columns: 1.6fr 1fr; gap: 18px; }
+    @media (max-width: 820px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    input, select, textarea {
+      width: 100%; padding: 10px 12px; border-radius: 10px;
+      border: 1.5px solid #cbd5e1; font-family: inherit; font-size: 0.95rem;
+    }
+    label { display: block; font-weight: 700; margin: 10px 0 4px; font-size: 0.92rem; }
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .avatar-lg {
+      width: 88px; height: 88px; border-radius: 50%; object-fit: cover;
+      border: 3px solid var(--accent); background: #e2e8f0;
+    }
+    .avatar-sm {
+      width: 36px; height: 36px; border-radius: 50%; object-fit: cover;
+      border: 2px solid var(--accent); background: #e2e8f0; flex-shrink: 0;
+    }
+
+    /* Logo 猜題區 */
+    .logo-stage {
+      width: min(100%, 360px); aspect-ratio: 1 / 1;
+      margin: 10px auto; border-radius: 20px; background: #fff;
+      border: 4px solid var(--primary); overflow: hidden;
+      display: grid; place-items: center; position: relative;
+    }
+    .logo-stage img {
+      width: 100%; height: 100%; object-fit: contain;
+      transition: transform 0.55s ease;
+    }
+    .badge {
+      display: inline-block; padding: 4px 10px; border-radius: 999px;
+      background: var(--primary); color: #fff; font-size: 0.82rem; font-weight: 700;
+    }
+    .badge.gold { background: var(--accent); color: #1f2937; }
+    .badge.red { background: var(--danger); color: #fff; }
+
+    /* 排行榜 */
+    .lb-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 10px; border-radius: 12px; background: #f1f5f9;
+      margin-bottom: 8px;
+    }
+    .lb-item.top1 { background: #fef9c3; border: 2px solid #eab308; }
+    .lb-score { margin-left: auto; font-weight: 800; color: var(--primary); }
+
+    /* 欠揍挑釁彈跳特效 */
+    .taunt-overlay {
+      position: fixed; inset: 0; z-index: 99;
+      background: rgba(0,0,0,0.65); display: flex;
+      flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 20px;
+    }
+    @keyframes tauntBounce {
+      0% { transform: scale(0.2) rotate(-20deg); opacity: 0; }
+      45% { transform: scale(1.25) rotate(12deg); opacity: 1; }
+      70% { transform: scale(0.95) rotate(-10deg); }
+      100% { transform: scale(1.08) rotate(5deg); opacity: 1; }
+    }
+    .taunt-card {
+      background: linear-gradient(135deg, #fef08a, #f97316);
+      color: #111827; padding: 28px 34px; border-radius: 28px;
+      border: 6px solid #fff; max-width: 380px;
+      animation: tauntBounce 0.55s cubic-bezier(.2,1.4,.3,1) forwards;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+    }
+    .taunt-card img {
+      width: 120px; height: 120px; border-radius: 50%; object-fit: cover;
+      border: 5px solid #dc2626; margin-bottom: 10px;
+    }
+
+    /* 頒獎台 */
+    .podium {
+      display: flex; align-items: flex-end; justify-content: center;
+      gap: 14px; min-height: 240px; padding-top: 20px;
+    }
+    .podium-col {
+      width: 110px; text-align: center; display: flex;
+      flex-direction: column; align-items: center;
+    }
+    .podium-block {
+      width: 100%; border-radius: 14px 14px 0 0; color: #fff;
+      font-weight: 800; display: flex; flex-direction: column;
+      justify-content: center; padding: 10px 6px;
+    }
+    .p1 { height: 145px; background: linear-gradient(#eab308, #ca8a04); }
+    .p2 { height: 110px; background: linear-gradient(#94a3b8, #64748b); }
+    .p3 { height: 85px; background: linear-gradient(#d97706, #92400e); }
+
+    /* 交換禮物輪轉抽籤 & 照片牆 */
+    .roulette-box {
+      padding: 20px; border-radius: 16px; background: #052e16;
+      color: var(--accent); text-align: center; font-size: 1.5rem;
+      font-weight: 800; border: 3px solid var(--accent); margin: 12px 0;
+    }
+    .gift-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 12px; margin-top: 12px;
+    }
+    .gift-card {
+      border: 2px solid #cbd5e1; border-radius: 14px; padding: 12px; background: #f8fafc;
+    }
+    .gift-card.picked { opacity: 0.55; border-style: dashed; }
+    .photo-wall {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+      gap: 12px; margin-top: 12px;
+    }
+    .photo-item {
+      background: #fff; border: 2px solid var(--accent); border-radius: 12px;
+      padding: 8px; text-align: center; box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    }
+    .photo-item img { width: 100%; aspect-ratio: 1/1; object-fit: cover; border-radius: 8px; }
+
+    .q-list-item {
+      display: flex; align-items: center; gap: 10px; padding: 10px;
+      border-radius: 12px; background: #f1f5f9; margin-bottom: 8px;
+    }
+    .music-bar {
+      display: flex; align-items: center; gap: 8px; font-size: 0.85rem;
+    }
+
+    /* ======== 行動裝置響應式 (RWD) 強化 ======== */
+    html, body { -webkit-text-size-adjust: 100%; touch-action: manipulation; }
+    input, select, textarea { font-size: 16px; } /* 避免 iOS 點擊輸入框時自動放大畫面 */
+
+    @media (max-width: 640px) {
+      body {
+        padding-bottom: calc(74px + env(safe-area-inset-bottom));
+      }
+      header {
+        padding: 10px 14px;
+        justify-content: center;
+      }
+      header h1 {
+        font-size: 1.05rem;
+        text-align: center;
+      }
+      /* 導覽列變成手機底部固定 App 分頁列 */
+      .nav-btns {
+        position: fixed;
+        left: 0; right: 0; bottom: 0;
+        z-index: 50;
+        background: rgba(5, 46, 22, 0.96);
+        border-top: 2px solid var(--accent);
+        padding: 8px 6px calc(8px + env(safe-area-inset-bottom));
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 4px;
+        backdrop-filter: blur(8px);
+      }
+      .nav-btns button {
+        padding: 8px 2px;
+        font-size: 0.72rem;
+        border-radius: 10px;
+        line-height: 1.2;
+      }
+      main {
+        margin: 10px auto;
+        padding: 0 10px 24px;
+      }
+      .panel {
+        padding: 14px;
+        border-radius: 16px;
+        margin-bottom: 12px;
+      }
+      .logo-stage {
+        width: 100%;
+        max-width: 300px;
+        border-width: 3px;
+      }
+      .row {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .row > input, .row > button {
+        width: 100%;
+        max-width: none !important;
+      }
+      .music-bar {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 6px;
+      }
+      .music-bar audio {
+        width: 100%;
+      }
+      .podium {
+        gap: 8px;
+        min-height: 200px;
+      }
+      .podium-col {
+        width: 31%;
+      }
+      .podium-block {
+        font-size: 0.82rem;
+      }
+      .gift-grid {
+        grid-template-columns: 1fr;
+      }
+      .photo-wall {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 8px;
+      }
+      .taunt-card {
+        width: 92vw;
+        padding: 20px 16px;
+      }
+      .taunt-card img {
+        width: 96px;
+        height: 96px;
+      }
+      .roulette-box {
+        font-size: 1.15rem;
+        padding: 14px;
+      }
+      button {
+        padding: 11px 14px;
+        font-size: 0.95rem;
+      }
+    }
+
+    body.focus-lock header .nav-btns,
+    body.focus-lock .nav-btns {
+      pointer-events: none;
+      opacity: 0.35;
+    }
+    .focus-banner {
+      background: #fef9c3;
+      color: #854d0e;
+      border: 2px solid #eab308;
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-weight: 800;
+      font-size: 0.88rem;
+      margin-bottom: 10px;
+      text-align: center;
+    }
+
+  </style>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+</head>
+<body>
+  <div class="snow-container" id="snow"></div>
+
+  <header>
+    <h1>🎄 台灣品牌 Logo 猜猜樂＆聖誕交換禮物</h1>
+    <div class="nav-btns">
+      <button class="secondary" onclick="switchTab('join')">🏠 加入遊戲</button>
+      <button class="secondary" onclick="switchTab('play')">🎮 猜題對戰</button>
+      <button class="secondary" onclick="switchTab('gift')">🎁 交換禮物</button>
+      <button class="secondary" onclick="switchTab('podium')">🏆 頒獎台</button>
+      <button onclick="openAdminGate()">🛠️ 管理者</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- 系統背景音樂條 -->
+    <div class="panel music-bar" style="padding:10px 16px;">
+      <span>🎵 聖誕背景音樂：</span>
+      <audio id="bgmPlayer" loop controls style="height:32px; flex:1;"></audio>
+      <span id="roomBadge" class="badge gold">房間：XMAS2026</span>
+      <span id="syncBadge" class="badge">連線檢查中...</span>
+    </div>
+
+    <!-- 1. 玩家加入介面 -->
+    <section id="tab-join" class="panel">
+      <h2>🎅 加入聖誕派對</h2>
+      <p>輸入你的暱稱、拍一張可愛或搞笑的頭像，就可以一起猜 Logo 拿高分＋參加交換禮物！</p>
+      <div class="grid-2">
+        <div>
+          <label>你的暱稱</label>
+          <input id="playerNameInput" placeholder="例如：小明、聖誕老人" />
+
+          <label>房間代碼（同場次的大家輸入一樣的代碼）</label>
+          <input id="roomCodeInput" value="XMAS2026" />
+
+          <label>拍照或上傳頭像（支援 JPG / PNG / WebP）</label>
+          <input id="avatarInput" type="file" accept="image/*" capture="user" />
+
+          <div class="row" style="margin-top:16px;">
+            <button onclick="joinGame()">✅ 加入派對</button>
+            <button id="demoPlayersBtn" class="secondary hidden" style="color:#1f2937;" onclick="addDemoPlayers()">➕ 加入 2 位測試夥伴</button>
+          </div>
+          <p id="joinStatus" style="color:#15803d; font-weight:700;"></p>
+        </div>
+        <div style="text-align:center;">
+          <p><strong>頭像預覽</strong></p>
+          <img id="avatarPreview" class="avatar-lg" alt="頭像預覽" src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100'><rect width='100' height='100' fill='%23166534'/><text x='50' y='62' font-size='48' text-anchor='middle'>🎄</text></svg>" />
+          <div style="margin-top:14px;">
+            <div class="badge red">目前在線玩家：<span id="onlineCount">0</span> 人</div>
+            <div id="joinedList" style="margin-top:10px; display:flex; flex-wrap:wrap; gap:6px; justify-content:center;"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. 玩家猜題對戰介面（絕不顯示題庫清單） -->
+    <section id="tab-play" class="hidden">
+      <div id="focusLockBanner" class="focus-banner hidden">🎯 猜題進行中！已鎖定分頁切換，專心搶答吧！</div>
+      <div class="grid-2">
+        <div class="panel" style="text-align:center;">
+          <div id="playWaitingBox" style="padding:48px 16px;">
+            <div style="font-size:3rem;">⏳🎄</div>
+            <h2 style="margin:12px 0 6px;">等待管理者開始題目…</h2>
+            <p style="color:#64748b; margin:0;">題目開始後，這裡會出現品牌 Logo 的局部畫面！</p>
+          </div>
+
+          <div id="playActiveBox" class="hidden">
+            <div class="row" style="justify-content:space-between;">
+              <span id="playQProgress" class="badge">第 1 題</span>
+              <span id="playStepBadge" class="badge gold">縮放階段 -</span>
+              <span id="playPointsBadge" class="badge red">滿分 -</span>
+              <span id="playTimerBadge" class="badge" style="background:#0f172a;">⏱️ 不限時</span>
+            </div>
+
+            <h2 style="margin:12px 0 6px;">這是哪一個台灣品牌？</h2>
+            <div class="logo-stage">
+              <img id="playLogoImg" alt="猜猜這是哪個品牌" src="" />
+            </div>
+            <p id="playHintText" style="color:#475569; min-height:24px; font-weight:700;"></p>
+
+            <div id="answerFormRow" class="row" style="justify-content:center; margin-top:10px;">
+              <input id="answerInput" placeholder="輸入品牌名稱後送出！" style="max-width:260px;" />
+              <button id="submitAnswerBtn" onclick="submitAnswer()">🚀 送出答案</button>
+            </div>
+            <p id="answerFeedback" style="font-weight:800; min-height:24px; margin-top:8px;"></p>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h3>📊 即時積分排行榜</h3>
+          <div id="leaderboard"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 交換禮物環節 -->
+    <section id="tab-gift" class="panel hidden">
+      <h2>🎁 聖誕交換禮物專區</h2>
+      <p>所有人完成禮物問題回答後，管理者就能按「開始輪轉抽籤」！被抽中的人可以挑一份描述，並拍照留念放上照片牆。</p>
+
+      <div id="giftAnswerForm" style="background:#f0fdf4; padding:14px; border-radius:14px; border:2px solid #86efac;">
+        <h3>✍️ 填寫你的禮物線索</h3>
+        <div id="giftQuestionsContainer"></div>
+        <button class="success" style="margin-top:10px;" onclick="submitGiftAnswers()">📨 送出我的禮物描述</button>
+        <span id="giftFormStatus" style="margin-left:10px; font-weight:700; color:#15803d;"></span>
+      </div>
+
+      <div style="margin-top:16px;">
+        <div class="row" style="justify-content:space-between;">
+          <h3>🎲 抽籤與選擇流程</h3>
+          <span id="giftReadyBadge" class="badge">完成進度：0 / 0</span>
+        </div>
+        <div id="rouletteDisplay" class="roulette-box">等待所有玩家完成禮物描述...</div>
+        <p id="giftTurnStatus" style="font-weight:800; color:#b91c1c; text-align:center;"></p>
+        <div id="giftCardsGrid" class="gift-grid"></div>
+      </div>
+
+      <div style="margin-top:20px;">
+        <h3>📸 交換禮物照片牆</h3>
+        <div id="photoWall" class="photo-wall">
+          <p style="color:#64748b;">還沒有留念照片，等抽籤開始後被選中的人會跳出相機拍照！</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. 前三名頒獎台 -->
+    <section id="tab-podium" class="panel hidden" style="text-align:center;">
+      <h2>🏆 總成績頒獎台</h2>
+      <p>恭喜各位聖誕猜題高手！</p>
+      <div class="podium" id="podiumBox"></div>
+    </section>
+
+    <!-- 5. 管理者密碼閘門 -->
+    <section id="tab-admin-gate" class="panel hidden" style="max-width:440px; margin:0 auto;">
+      <h2>🔐 管理者登入</h2>
+      <p>為了避免大家偷看題庫，只有輸入密碼的人可以進入出題與控場！</p>
+      <label>管理者密碼</label>
+      <input id="adminPassInput" type="password" placeholder="請輸入密碼" />
+      <div class="row" style="margin-top:12px;">
+        <button onclick="loginAdmin()">🔓 登入管理者介面</button>
+      </div>
+      <p id="adminGateMsg" style="color:#dc2626; font-weight:700;"></p>
+    </section>
+
+    <!-- 6. 管理者控制台（僅登入後可見） -->
+    <section id="tab-admin" class="hidden">
+      <div class="panel">
+        <div class="row" style="justify-content:space-between;">
+          <h2>🛠️ 管理者控場與題庫後台</h2>
+          <button class="danger" onclick="logoutAdmin()">登出管理者</button>
+        </div>
+
+        <div class="row" style="margin:12px 0; padding:12px; background:#f8fafc; border-radius:14px;">
+          <button class="success" onclick="hostStartQuestion()">▶️ 開始/重設本題</button>
+          <button class="secondary" style="color:#1f2937;" onclick="hostPauseGame()">⏸️ 暫停測驗</button>
+          <button class="danger" onclick="hostEndGame()">⏹️ 結束測驗</button>
+          <button onclick="hostNextZoom()">🔍 放大下一段（直到完整圖）</button>
+          <button class="secondary" style="color:#1f2937;" onclick="hostRevealAnswer()">👀 公布答案</button>
+          <button class="secondary" style="color:#1f2937;" onclick="hostNextQuestion()">⏭️ 下一題</button>
+          <button class="secondary" style="color:#1f2937;" onclick="hostShuffleNewRun()">🔀 隨機洗牌新回合</button>
+          <button class="danger" onclick="hostTriggerGiftDraw()">🎲 開始交換禮物輪轉抽籤</button>
+          <button id="toggleDemoBtn" class="secondary" style="color:#1f2937;" onclick="toggleDemoButton()">🧪 測試者按鈕：關閉</button>
+          <button class="danger" onclick="clearAllPlayers()">🗑️ 清空所有參與者（NEW GAME）</button>
+        </div>
+        <div class="row" style="margin-top:8px; padding:10px; background:#f1f5f9; border-radius:12px;">
+          <div style="flex:1; min-width:160px;">
+            <label style="margin:0 0 4px;">自訂房間編號</label>
+            <input id="hostRoomInput" placeholder="例如：702XMAS" />
+          </div>
+          <div style="flex:1; min-width:160px;">
+            <label style="margin:0 0 4px;">本題倒數秒數（0 = 不限時）</label>
+            <input id="hostTimeLimitInput" type="number" min="0" max="300" value="20" />
+          </div>
+          <button onclick="applyHostRoomAndTimer()" style="align-self:flex-end;">💾 套用房間與時限</button>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <!-- 新增題目 -->
+        <div class="panel">
+          <h3>➕ 新增／編輯題目（支援 JPEG / PNG / WebP / GIF / SVG）</h3>
+          <label>品牌正確答案</label>
+          <input id="qTitleInput" placeholder="例如：全聯福利中心" />
+
+          <label>同義詞/別名（用逗號隔開，方便判定）</label>
+          <input id="qAliasInput" placeholder="例如：全聯, pxmart, px mart" />
+
+          <div class="row">
+            <div style="flex:1;">
+              <label>本題最高配分（模擬 Kahoot）</label>
+              <input id="qPointsInput" type="number" value="1000" min="100" step="100" />
+            </div>
+            <div style="flex:1;">
+              <label>縮放幾次後變完整圖</label>
+              <input id="qStepsInput" type="number" value="4" min="2" max="8" />
+            </div>
+          </div>
+
+          <label>提示文字（可留空）</label>
+          <input id="qHintInput" placeholder="例如：台灣超常見的連鎖超市" />
+
+          <label>上傳品牌 Logo 圖片</label>
+          <input id="qImageInput" type="file" accept="image/*" />
+
+          <div class="row">
+            <div style="flex:1;">
+              <label>焦點左右 X% (<span id="cropXVal">25</span>%)</label>
+              <input id="cropXInput" type="range" min="0" max="100" value="25" />
+            </div>
+            <div style="flex:1;">
+              <label>焦點上下 Y% (<span id="cropYVal">25</span>%)</label>
+              <input id="cropYInput" type="range" min="0" max="100" value="25" />
+            </div>
+            <div style="flex:1;">
+              <label>初始放大倍率 (<span id="cropZoomVal">3.5</span>x)</label>
+              <input id="cropZoomInput" type="range" min="1.5" max="6" step="0.1" value="3.5" />
+            </div>
+            <div style="flex:1;">
+              <label>每段放大顯示比例 (<span id="zoomStepVal">20</span>%)</label>
+              <input id="zoomStepInput" type="range" min="5" max="50" step="5" value="20" />
+            </div>
+          </div>
+
+          <div style="max-width:220px; margin:10px auto 0;">
+            <label style="margin:0 0 4px;">預覽段次：<span id="previewStepVal">1</span></label>
+            <input id="previewStepInput" type="range" min="0" max="7" value="0" />
+          </div>
+          <div class="logo-stage" style="width:220px; margin:8px auto 12px;">
+            <img id="adminPreviewImg" alt="預覽" src="" />
+          </div>
+          <div class="row" style="gap:8px;">
+            <button id="saveQuestionBtn" onclick="addQuestion()" style="flex:1;">💾 儲存這道題目到題庫</button>
+            <button id="cancelEditBtn" class="secondary hidden" onclick="cancelEditQuestion()" style="color:#1f2937;">取消編輯</button>
+          </div>
+        </div>
+
+        <!-- 題庫清單 + 外觀與音樂設定 -->
+        <div>
+          <div class="panel">
+            <h3>📋 目前題庫（僅管理者可見）</h3>
+            <div id="adminQuestionList"></div>
+          </div>
+
+          <div class="panel">
+            <h3>🎨 介面配色、背景圖與背景音樂</h3>
+            <div class="row">
+              <div style="flex:1;">
+                <label>主色調</label>
+                <input id="themePrimary" type="color" value="#14532d" />
+              </div>
+              <div style="flex:1;">
+                <label>強調色</label>
+                <input id="themeAccent" type="color" value="#facc15" />
+              </div>
+            </div>
+            <label>上傳背景圖片（選填）</label>
+            <input id="themeBgInput" type="file" accept="image/*" />
+            <label>上傳系統背景音樂（MP3 / WAV / OGG）</label>
+            <input id="bgmUploadInput" type="file" accept="audio/*" />
+            <button style="margin-top:10px;" onclick="applyThemeSettings()">✨ 套用主題設定</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 交換禮物管理者設定 -->
+      <div class="panel">
+        <h3>🎁 交換禮物問題設定與防爆雷隱藏</h3>
+        <label>自訂禮物問題（一行一題）</label>
+        <textarea id="giftQuestionsEditor" rows="3"></textarea>
+        <button style="margin-top:8px;" onclick="saveGiftQuestions()">💾 更新禮物問題</button>
+        <h4 style="margin:14px 0 6px;">玩家答案顯示 / 隱藏控制（避免管理者參與被劇透）</h4>
+        <div id="adminGiftModList"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 欠揍挑釁彈跳視窗 -->
+  <div id="tauntOverlay" class="taunt-overlay hidden" onclick="this.classList.add('hidden')">
+    <div class="taunt-card">
+      <div style="font-size:2rem;">😎🎉</div>
+      <img id="tauntAvatar" src="" alt="贏家頭像" />
+      <h2 id="tauntTitle" style="margin:6px 0;"></h2>
+      <p id="tauntLine" style="font-weight:800; font-size:1.1rem; margin:6px 0;"></p>
+      <p style="font-size:0.85rem; opacity:0.8;">（點擊畫面任意處關閉）</p>
+    </div>
+  </div>
+
+  <!-- 交換禮物拍照留念視窗 -->
+  <div id="photoModal" class="taunt-overlay hidden">
+    <div class="panel" style="max-width:360px; text-align:center;">
+      <h3>📸 交換禮物留念拍照！</h3>
+      <p id="photoModalDesc" style="font-weight:700;"></p>
+      <input id="giftPhotoInput" type="file" accept="image/*" capture="user" />
+      <div class="row" style="justify-content:center; margin-top:14px;">
+        <button class="success" onclick="saveGiftPhoto()">上傳到照片牆</button>
+        <button class="secondary" style="color:#1f2937;" onclick="closePhotoModal()">略過</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ======== 聖誕雪花特效 ========
+    const snowEl = document.getElementById('snow');
+    for (let i = 0; i < 28; i++) {
+      const f = document.createElement('div');
+      f.className = 'snowflake';
+      f.textContent = i % 3 === 0 ? '✦' : '❄';
+      f.style.left = Math.random() * 100 + 'vw';
+      f.style.animationDuration = (5 + Math.random() * 7) + 's';
+      f.style.animationDelay = Math.random() * 5 + 's';
+      f.style.fontSize = (10 + Math.random() * 12) + 'px';
+      snowEl.appendChild(f);
+    }
+
+    // ======== 內建範例台灣品牌 SVG Logo ========
+    const makeSvgLogo = (bg, fg, text, sub = '') =>
+      'data:image/svg+xml;utf8,' + encodeURIComponent(
+        `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
+          <rect width="400" height="400" rx="40" fill="${bg}"/>
+          <circle cx="200" cy="175" r="105" fill="${fg}" opacity="0.18"/>
+          <text x="200" y="210" text-anchor="middle" font-size="88" font-weight="900" fill="${fg}" font-family="sans-serif">${text}</text>
+          <text x="200" y="275" text-anchor="middle" font-size="34" font-weight="700" fill="${fg}" font-family="sans-serif">${sub}</text>
+        </svg>`
+      );
+
+    // ======== 核心狀態與跨分頁即時同步 (BroadcastChannel) ========
+    const defaultState = {
+      room: 'XMAS2026',
+      adminPass: 'xmas2026',
+      players: [], // {id, name, avatar, score, giftAnswers, giftHidden, giftPicked}
+      questions: [
+        {
+          id: 1, title: '全聯福利中心', aliases: ['全聯', 'pxmart', 'px mart'],
+          maxPoints: 1000, steps: 4, hint: '台灣超常見的連鎖超市，吉祥物是福利熊',
+          image: makeSvgLogo('#005baa', '#ffffff', 'PX', '全聯'), cropX: 28, cropY: 38, cropZoom: 3.4
+        },
+        {
+          id: 2, title: '台積電', aliases: ['tsmc', '台積'],
+          maxPoints: 1200, steps: 4, hint: '台灣的護國神山，總部在新竹',
+          image: makeSvgLogo('#dc2626', '#ffffff', 'TSMC', 'SEMICON'), cropX: 72, cropY: 45, cropZoom: 3.6
+        },
+        {
+          id: 3, title: '7-ELEVEN', aliases: ['711', '7-11', '小七', '統一超商'],
+          maxPoints: 1000, steps: 3, hint: '24 小時便利商店，招牌有橘綠紅',
+          image: makeSvgLogo('#007a33', '#f97316', '7', 'ELEVEN'), cropX: 50, cropY: 25, cropZoom: 3.2
+        }
+      ],
+      currentQIndex: 0,
+      currentStep: 0,
+      sessionStatus: 'idle', // idle | playing | paused | ended
+      questionOrder: [],
+      usedQuestionIds: [],
+      quizFinished: false,
+      questionActive: false,
+      showDemoButton: false,
+      questionSolvedBy: null,
+      questionEnded: false,
+      solvedByIds: [],
+      questionTimeLimitSec: 20, // 0 表示不限時
+      questionEndTime: null,
+      stepStartTime: Date.now(),
+      giftQuestions: ['這個禮物的顏色是什麼？', '它適合什麼場合使用？', '用三個字形容收到它的人'],
+      giftTurnPlayerId: null,
+      photoWall: [], // {id, ownerName, pickerName, photoData}
+      theme: { primary: '#14532d', accent: '#facc15', bgData: '' }
+    };
+
+    let state = JSON.parse(localStorage.getItem('xmas_logo_state') || 'null') || defaultState;
+    let me = JSON.parse(sessionStorage.getItem('xmas_me') || 'null');
+    let adminLoggedIn = false;
+    let pendingUploadImage = '';
+    let editingQuestionId = null;
+    let currentPhotoContext = null;
+
+    // ======== Firebase Realtime Database 跨裝置連線設定 ========
+    // 請將 databaseURL 換成你在 Firebase 建立 Realtime Database 後看到的網址
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyCct4JSfXIbOW0c23sr627nL_vmroXXX5U",
+      authDomain: "xmas-party-beb5d.firebaseapp.com",
+      databaseURL: "https://xmas-party-beb5d-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "xmas-party-beb5d",
+      storageBucket: "xmas-party-beb5d.firebasestorage.app",
+      messagingSenderId: "870885743317",
+      appId: "1:870885743317:web:02853a7588df8957fe605c"
+    };
+
+    let db = null;
+    let activeRoomRef = null;
+    let activeTauntRef = null;
+    let lastTauntId = null;
+
+    function initFirebaseSync() {
+      const badge = document.getElementById('syncBadge');
+      try {
+        if (window.firebase && FIREBASE_CONFIG.databaseURL && !FIREBASE_CONFIG.databaseURL.includes('YOUR_DB')) {
+          if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+          db = firebase.database();
+          bindRoomListeners(state.room || 'XMAS2026');
+          badge.textContent = '🌐 雲端即時連線中';
+          badge.className = 'badge gold';
+          return;
+        }
+      } catch (err) {
+        console.warn('Firebase 初始化失敗，改用本機同步：', err);
+      }
+      badge.textContent = '💻 本機即時同步';
+    }
+
+    function bindRoomListeners(roomCode) {
+      if (!db) return;
+      const cleanRoom = (roomCode || 'XMAS2026').replace(/[.#$\[\]]/g, '_');
+      if (activeRoomRef) activeRoomRef.off();
+      if (activeTauntRef) activeTauntRef.off();
+
+      activeRoomRef = db.ref('rooms/' + cleanRoom + '/state');
+      activeRoomRef.on('value', (snap) => {
+        const remoteState = snap.val();
+        if (remoteState) {
+          const playersArr = Array.isArray(remoteState.players)
+            ? remoteState.players
+            : (remoteState.players && typeof remoteState.players === 'object' ? Object.values(remoteState.players) : []);
+          state = {
+            ...defaultState,
+            ...remoteState,
+            players: playersArr,
+            solvedByIds: Array.isArray(remoteState.solvedByIds) ? remoteState.solvedByIds : [],
+            questions: Array.isArray(remoteState.questions) ? remoteState.questions : defaultState.questions,
+            giftQuestions: Array.isArray(remoteState.giftQuestions) ? remoteState.giftQuestions : defaultState.giftQuestions,
+            photoWall: Array.isArray(remoteState.photoWall) ? remoteState.photoWall : [],
+            theme: { ...defaultState.theme, ...(remoteState.theme || {}) }
+          };
+          localStorage.setItem('xmas_logo_state', JSON.stringify(state));
+          renderAll();
+        }
+      });
+
+      const pageLoadedAt = Date.now();
+      activeTauntRef = db.ref('rooms/' + cleanRoom + '/taunt');
+      activeTauntRef.on('value', (snap) => {
+        const t = snap.val();
+        if (!t || !t.id || t.id === lastTauntId) return;
+        lastTauntId = t.id;
+        const ageMs = t.ts ? (Date.now() - Number(t.ts)) : 999999;
+        if (ageMs <= 15000 && Number(t.ts || 0) >= pageLoadedAt - 5000) {
+          showTaunt(t.winnerName, t.winnerAvatar, t.points, t.answerTitle);
+        }
+      });
+    }
+
+    const channel = ('BroadcastChannel' in window) ? new BroadcastChannel('xmas_logo_party') : null;
+    if (channel) {
+      channel.onmessage = (e) => {
+        if (e.data && e.data.type === 'SYNC_STATE') {
+          state = e.data.state;
+          renderAll();
+        } else if (e.data && e.data.type === 'TAUNT') {
+          showTaunt(e.data.winnerName, e.data.winnerAvatar, e.data.points, e.data.answerTitle);
+        }
+      };
+    }
+
+    function saveAndBroadcast() {
+      localStorage.setItem('xmas_logo_state', JSON.stringify(state));
+      if (channel) channel.postMessage({ type: 'SYNC_STATE', state });
+      if (db) {
+        const cleanRoom = (state.room || 'XMAS2026').replace(/[.#$\[\]]/g, '_');
+        bindRoomListeners(cleanRoom);
+        db.ref('rooms/' + cleanRoom + '/state').set(state).catch((err) => console.error(err));
+      }
+      renderAll();
+    }
+
+    function broadcastTaunt(winnerName, winnerAvatar, points, answerTitle) {
+      showTaunt(winnerName, winnerAvatar, points, answerTitle);
+      if (channel) channel.postMessage({ type: 'TAUNT', winnerName, winnerAvatar, points, answerTitle });
+      if (db) {
+        const cleanRoom = (state.room || 'XMAS2026').replace(/[.#$\[\]]/g, '_');
+        const tauntPayload = { id: Date.now() + '_' + Math.random().toString(36).slice(2, 6), ts: Date.now(), winnerName, winnerAvatar, points, answerTitle };
+        lastTauntId = tauntPayload.id;
+        db.ref('rooms/' + cleanRoom + '/taunt').set(tauntPayload).catch((err) => console.error(err));
+      }
+    }
+
+    // ======== 欠揍挑釁音效 (Web Audio) ========
+    function playTauntSound() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = i === 3 ? 'triangle' : 'square';
+          osc.frequency.value = freq;
+          gain.gain.value = 0.08;
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + i * 0.09);
+          osc.stop(ctx.currentTime + i * 0.09 + 0.14);
+        });
+      } catch {}
+    }
+
+    const tauntLines = [
+      '「哎呀不好意思，我只是隨便看一眼就猜到了～😎」',
+      '「這題這麼簡單，大家是在讓我的嗎？🤣」',
+      '「速度太慢啦！聖誕老公公送禮物都比你們快！🎄」'
+    ];
+    function showTaunt(name, avatar, pts, title) {
+      playTauntSound();
+      document.getElementById('tauntAvatar').src = avatar || '';
+      document.getElementById('tauntTitle').textContent = `${name} 答對了！+${pts} 分（${title}）`;
+      document.getElementById('tauntLine').textContent = tauntLines[Math.floor(Math.random() * tauntLines.length)];
+      document.getElementById('tauntOverlay').classList.remove('hidden');
+    }
+
+    // ======== 頁籤切換 ========
+    function isFocusLocked() {
+      const playVisible = !document.getElementById('tab-play').classList.contains('hidden');
+      const meSolved = me && Array.isArray(state.solvedByIds) && state.solvedByIds.includes(me.id);
+      return !adminLoggedIn && playVisible && state.sessionStatus === 'playing' && state.questionActive && !state.questionEnded && !meSolved;
+    }
+
+    function switchTab(name) {
+      if (isFocusLocked() && name !== 'play') {
+        alert('🎯 猜題進行中不能跳出其他分頁喔！請先作答或等本題結束。');
+        return;
+      }
+      ['join', 'play', 'gift', 'podium', 'admin-gate', 'admin'].forEach(t => {
+        document.getElementById('tab-' + t).classList.toggle('hidden', t !== name);
+      });
+      renderAll();
+    }
+    function openAdminGate() {
+      if (isFocusLocked()) {
+        alert('🎯 猜題進行中不能跳出其他分頁喔！');
+        return;
+      }
+      switchTab(adminLoggedIn ? 'admin' : 'admin-gate');
+    }
+    function loginAdmin() {
+      const val = document.getElementById('adminPassInput').value.trim();
+      if (val === state.adminPass) {
+        adminLoggedIn = true;
+        document.getElementById('adminGateMsg').textContent = '';
+        switchTab('admin');
+      } else {
+        document.getElementById('adminGateMsg').textContent = '密碼錯誤，請重新輸入。';
+      }
+    }
+    function toggleDemoButton() {
+      state.showDemoButton = !state.showDemoButton;
+      saveAndBroadcast();
+    }
+    function logoutAdmin() {
+      adminLoggedIn = false;
+      switchTab('join');
+    }
+
+    // ======== 圖片壓縮工具（支援 JPEG/PNG/WebP/GIF/SVG） ========
+    function compressImageFile(file, maxSize = 480) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          if (file.type === 'image/svg+xml' || file.type === 'image/gif') {
+            resolve(ev.target.result); return;
+          }
+          const img = new Image();
+          img.onload = () => {
+            const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/jpeg', 0.85));
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // ======== 玩家加入 ========
+    document.getElementById('avatarInput').addEventListener('change', async (e) => {
+      if (e.target.files[0]) {
+        const dataUrl = await compressImageFile(e.target.files[0], 240);
+        document.getElementById('avatarPreview').src = dataUrl;
+      }
+    });
+
+    function joinGame() {
+      const name = document.getElementById('playerNameInput').value.trim();
+      const room = document.getElementById('roomCodeInput').value.trim() || 'XMAS2026';
+      if (!name) return alert('請先輸入你的暱稱喔！');
+      const avatar = document.getElementById('avatarPreview').src;
+      state.room = room;
+
+      let p = state.players.find(x => me && x.id === me.id);
+      if (!p) {
+        p = { id: 'p_' + Date.now() + '_' + Math.floor(Math.random() * 999), name, avatar, score: 0, giftAnswers: null, giftHidden: false, giftPicked: false };
+        state.players.push(p);
+      } else {
+        p.name = name; p.avatar = avatar;
+      }
+      me = { id: p.id, name: p.name };
+      sessionStorage.setItem('xmas_me', JSON.stringify(me));
+      sessionStorage.removeItem('xmas_cleared_notice');
+      document.getElementById('joinStatus').textContent = `歡迎 ${name} 加入房間 ${room}！`;
+      if (db) bindRoomListeners(room);
+      saveAndBroadcast();
+    }
+
+    function addDemoPlayers() {
+      const demos = [
+        { name: '麋鹿小傑', avatar: makeSvgLogo('#b91c1c', '#fef08a', '🦌', '') },
+        { name: '雪人小美', avatar: makeSvgLogo('#0284c7', '#ffffff', '⛄', '') }
+      ];
+      demos.forEach(d => {
+        if (!state.players.some(p => p.name === d.name)) {
+          state.players.push({
+            id: 'demo_' + Math.random().toString(36).slice(2, 7),
+            name: d.name, avatar: d.avatar, score: 0,
+            giftAnswers: state.giftQuestions.map((_, i) => `線索${i + 1}：超實用的聖誕驚喜`),
+            giftHidden: false, giftPicked: false
+          });
+        }
+      });
+      saveAndBroadcast();
+    }
+
+    // ======== 管理者控場 ========
+    function startTimerForCurrentQuestion() {
+      const limitSec = Number(state.questionTimeLimitSec) || 0;
+      state.questionEndTime = limitSec > 0 ? Date.now() + limitSec * 1000 : null;
+      state.questionEnded = false;
+      state.solvedByIds = [];
+    }
+    function buildShuffledOrder() {
+      const ids = state.questions.map(q => q.id);
+      for (let i = ids.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [ids[i], ids[j]] = [ids[j], ids[i]];
+      }
+      return ids;
+    }
+    function ensureQuestionOrder() {
+      if (!Array.isArray(state.questionOrder) || state.questionOrder.length !== state.questions.length) {
+        state.questionOrder = buildShuffledOrder();
+        state.usedQuestionIds = [];
+        state.currentQIndex = 0;
+        state.quizFinished = false;
+      }
+    }
+    function getCurrentQuestionObj() {
+      ensureQuestionOrder();
+      const qId = state.questionOrder[state.currentQIndex];
+      return state.questions.find(q => q.id === qId) || state.questions[0] || null;
+    }
+    function snapImageWithoutTransition(img) {
+      if (!img) return;
+      img.style.transition = 'none';
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        img.style.transition = 'transform 0.55s ease';
+      }));
+    }
+    function hostShuffleNewRun() {
+      if (!state.questions.length) return alert('題庫是空的，請先新增題目！');
+      state.questionOrder = buildShuffledOrder();
+      state.usedQuestionIds = [];
+      state.currentQIndex = 0;
+      state.quizFinished = false;
+      state.sessionStatus = 'idle';
+      state.questionActive = false;
+      state.questionEnded = false;
+      state.solvedByIds = [];
+      state.questionSolvedBy = null;
+      saveAndBroadcast();
+      alert('✅ 已隨機洗牌建立新回合（題目不會重複）！');
+    }
+    function hostStartQuestion() {
+      if (!state.questions.length) return alert('題庫是空的，請先新增題目！');
+      ensureQuestionOrder();
+      if (state.quizFinished || state.currentQIndex >= state.questionOrder.length) {
+        alert('本回合所有題目已完成！請按「隨機洗牌新回合」開始下一輪。');
+        return;
+      }
+      const q = getCurrentQuestionObj();
+      if (q && !state.usedQuestionIds.includes(q.id)) state.usedQuestionIds.push(q.id);
+      state.sessionStatus = 'playing';
+      state.questionActive = true;
+      state.currentStep = 0;
+      state.questionSolvedBy = null;
+      state.stepStartTime = Date.now();
+      startTimerForCurrentQuestion();
+      snapImageWithoutTransition(document.getElementById('playLogoImg'));
+      saveAndBroadcast();
+    }
+    function hostPauseGame() {
+      state.sessionStatus = 'paused';
+      state.questionActive = false;
+      saveAndBroadcast();
+    }
+    function hostEndGame() {
+      state.sessionStatus = 'ended';
+      state.questionActive = false;
+      state.questionEnded = true;
+      saveAndBroadcast();
+    }
+    function hostNextZoom() {
+      const q = getCurrentQuestionObj();
+      if (!q) return;
+      if (state.currentStep < q.steps - 1) {
+        state.currentStep++;
+        state.stepStartTime = Date.now();
+      }
+      saveAndBroadcast();
+    }
+    function hostRevealAnswer() {
+      const q = getCurrentQuestionObj();
+      if (!q) return;
+      state.currentStep = q.steps - 1;
+      state.questionEnded = true;
+      state.sessionStatus = 'playing'; // 保持在該題公布答案頁面，直到管理者按下一題才轉換
+      state.questionActive = true;
+      state.questionSolvedBy = state.questionSolvedBy || '已由管理者公布答案';
+      saveAndBroadcast();
+    }
+    function hostNextQuestion() {
+      if (!state.questions.length) return;
+      ensureQuestionOrder();
+      const nextIdx = state.currentQIndex + 1;
+      if (nextIdx >= state.questionOrder.length) {
+        state.quizFinished = true;
+        state.sessionStatus = 'ended';
+        state.questionActive = false;
+        state.questionEnded = true;
+        saveAndBroadcast();
+        alert('🎉 已完成本回合最後一題，不會再回到第一題！');
+        return;
+      }
+      state.currentQIndex = nextIdx;
+      const q = getCurrentQuestionObj();
+      if (q && !state.usedQuestionIds.includes(q.id)) state.usedQuestionIds.push(q.id);
+      state.currentStep = 0;
+      state.questionSolvedBy = null;
+      state.questionEnded = false;
+      state.solvedByIds = [];
+      state.sessionStatus = 'playing';
+      state.questionActive = true;
+      state.stepStartTime = Date.now();
+      startTimerForCurrentQuestion();
+      snapImageWithoutTransition(document.getElementById('playLogoImg'));
+      saveAndBroadcast();
+    }
+    function applyHostRoomAndTimer() {
+      const newRoom = (document.getElementById('hostRoomInput').value || '').trim() || 'XMAS2026';
+      const limitSec = Math.max(0, Number(document.getElementById('hostTimeLimitInput').value) || 0);
+      state.room = newRoom;
+      state.questionTimeLimitSec = limitSec;
+      if (state.questionActive) startTimerForCurrentQuestion();
+      if (db) bindRoomListeners(newRoom);
+      saveAndBroadcast();
+      alert(`✅ 已更新房間為 ${newRoom}，倒數設定為 ${limitSec === 0 ? '不限時' : limitSec + ' 秒'}！`);
+    }
+    function clearAllPlayers() {
+      if (!confirm('確定要刪除本場次所有參與者資料嗎？大家重新加入將會是 NEW GAME！')) return;
+      state.players = [];
+      state.giftTurnPlayerId = null;
+      state.photoWall = [];
+      state.solvedByIds = [];
+      state.questionSolvedBy = null;
+      state.questionEnded = false;
+      state.questionActive = false;
+      if (db) {
+        const cleanRoom = (state.room || 'XMAS2026').replace(/[.#$\[\]]/g, '_');
+        db.ref('rooms/' + cleanRoom + '/taunt').remove().catch(() => {});
+      }
+      saveAndBroadcast();
+      alert('✅ 已清空所有參與者資料！');
+    }
+
+    // ======== 玩家送出答案 & Kahoot 速度計分 ========
+    function norm(s) { return (s || '').trim().toLowerCase().replace(/\s+/g, ''); }
+    function submitAnswer() {
+      if (!me) return alert('請先到「加入遊戲」取名並加入派對！');
+      const q = getCurrentQuestionObj();
+      if (!q || !state.questionActive) return alert('管理者還沒開始題目喔！');
+      if (state.questionEnded) return alert('本題已結束！');
+      state.solvedByIds = Array.isArray(state.solvedByIds) ? state.solvedByIds : [];
+      if (state.solvedByIds.includes(me.id)) return alert('你這題已經答對並鎖定囉！');
+      if (state.questionEndTime && Date.now() > state.questionEndTime) {
+        state.questionEnded = true;
+        saveAndBroadcast();
+        return alert('時間到囉！');
+      }
+
+      const guess = norm(document.getElementById('answerInput').value);
+      if (!guess) return;
+      const valid = [q.title, ...(q.aliases || [])].map(norm);
+      if (valid.includes(guess)) {
+        const orderRank = state.solvedByIds.length; // 0 為第 1 名，1 為第 2 名...
+        const rankFactor = Math.max(0.1, 1 - orderRank * 0.1);
+        const earned = Math.max(10, Math.round(q.maxPoints * rankFactor));
+
+        const p = state.players.find(x => x.id === me.id);
+        if (p) p.score += earned;
+        state.solvedByIds.push(me.id);
+        if (!state.questionSolvedBy) state.questionSolvedBy = p ? p.name : me.name;
+        document.getElementById('answerInput').value = '';
+        document.getElementById('answerFeedback').textContent = `🎉 答對了！獲得 +${earned} 分（已鎖定作答）！`;
+        saveAndBroadcast();
+        broadcastTaunt(p ? p.name : me.name, p ? p.avatar : '', earned, q.title);
+      } else {
+        document.getElementById('answerFeedback').textContent = '❌ 差一點點！再觀察看看或等下一段放大！';
+      }
+    }
+
+    // ======== 管理者新增題目 & 預覽 ========
+    function updateCropPreview() {
+      const x = Number(document.getElementById('cropXInput').value);
+      const y = Number(document.getElementById('cropYInput').value);
+      const z = Number(document.getElementById('cropZoomInput').value);
+      const stepPct = Number(document.getElementById('zoomStepInput').value);
+      const steps = Math.max(2, Number(document.getElementById('qStepsInput').value) || 4);
+      const stepSlider = document.getElementById('previewStepInput');
+      stepSlider.max = String(steps - 1);
+      const pStep = Math.min(steps - 1, Math.max(0, Number(stepSlider.value) || 0));
+      document.getElementById('cropXVal').textContent = x;
+      document.getElementById('cropYVal').textContent = y;
+      document.getElementById('cropZoomVal').textContent = z;
+      document.getElementById('zoomStepVal').textContent = stepPct;
+      document.getElementById('previewStepVal').textContent = `${pStep + 1}/${steps}`;
+      const img = document.getElementById('adminPreviewImg');
+      if (pStep >= steps - 1) {
+        img.style.transformOrigin = '50% 50%';
+        img.style.transform = 'scale(0.92)';
+      } else {
+        const scale = Math.max(1, Number((z * Math.pow(1 - stepPct / 100, pStep)).toFixed(2)));
+        const originProg = pStep / Math.max(1, steps - 1);
+        const ox = x + (50 - x) * (originProg * 0.35);
+        const oy = y + (50 - y) * (originProg * 0.35);
+        img.style.transformOrigin = `${ox.toFixed(1)}% ${oy.toFixed(1)}%`;
+        img.style.transform = `scale(${scale})`;
+      }
+    }
+    ['cropXInput', 'cropYInput', 'cropZoomInput', 'zoomStepInput', 'qStepsInput', 'previewStepInput'].forEach(id => {
+      document.getElementById(id).addEventListener('input', updateCropPreview);
+    });
+    document.getElementById('qImageInput').addEventListener('change', async (e) => {
+      if (e.target.files[0]) {
+        pendingUploadImage = await compressImageFile(e.target.files[0], 600);
+        document.getElementById('adminPreviewImg').src = pendingUploadImage;
+        updateCropPreview();
+      }
+    });
+
+    function editQuestion(id) {
+      const q = state.questions.find(item => item.id === id);
+      if (!q) return;
+      editingQuestionId = q.id;
+      document.getElementById('qTitleInput').value = q.title || '';
+      document.getElementById('qAliasInput').value = (q.aliases || []).join(', ');
+      document.getElementById('qPointsInput').value = q.maxPoints || 1000;
+      document.getElementById('qStepsInput').value = q.steps || 4;
+      document.getElementById('qHintInput').value = q.hint || '';
+      document.getElementById('cropXInput').value = q.cropX ?? 25;
+      document.getElementById('cropYInput').value = q.cropY ?? 25;
+      document.getElementById('cropZoomInput').value = q.cropZoom ?? 3.5;
+      document.getElementById('zoomStepInput').value = q.zoomStepPct ?? 20;
+      pendingUploadImage = q.image || '';
+      document.getElementById('adminPreviewImg').src = pendingUploadImage;
+      document.getElementById('qImageInput').value = '';
+      updateCropPreview();
+      document.getElementById('saveQuestionBtn').textContent = '💾 更新這道題目';
+      document.getElementById('cancelEditBtn').classList.remove('hidden');
+      document.getElementById('qTitleInput').focus();
+    }
+
+    function cancelEditQuestion() {
+      editingQuestionId = null;
+      document.getElementById('qTitleInput').value = '';
+      document.getElementById('qAliasInput').value = '';
+      document.getElementById('qPointsInput').value = 1000;
+      document.getElementById('qStepsInput').value = 4;
+      document.getElementById('qHintInput').value = '';
+      document.getElementById('qImageInput').value = '';
+      document.getElementById('cropXInput').value = 25;
+      document.getElementById('cropYInput').value = 25;
+      document.getElementById('cropZoomInput').value = 3.5;
+      document.getElementById('zoomStepInput').value = 20;
+      pendingUploadImage = '';
+      document.getElementById('adminPreviewImg').src = '';
+      updateCropPreview();
+      document.getElementById('saveQuestionBtn').textContent = '💾 儲存這道題目到題庫';
+      document.getElementById('cancelEditBtn').classList.add('hidden');
+    }
+
+    function addQuestion() {
+      const title = document.getElementById('qTitleInput').value.trim();
+      if (!title || !pendingUploadImage) return alert('請填寫品牌答案並上傳一張 Logo 圖片喔！');
+      const aliases = document.getElementById('qAliasInput').value.split(',').map(s => s.trim()).filter(Boolean);
+      const qData = {
+        title,
+        aliases,
+        maxPoints: Number(document.getElementById('qPointsInput').value) || 1000,
+        steps: Number(document.getElementById('qStepsInput').value) || 4,
+        hint: document.getElementById('qHintInput').value.trim(),
+        image: pendingUploadImage,
+        cropX: Number(document.getElementById('cropXInput').value),
+        cropY: Number(document.getElementById('cropYInput').value),
+        cropZoom: Number(document.getElementById('cropZoomInput').value),
+        zoomStepPct: Number(document.getElementById('zoomStepInput').value) || 20
+      };
+
+      if (editingQuestionId !== null) {
+        const idx = state.questions.findIndex(q => q.id === editingQuestionId);
+        if (idx !== -1) {
+          state.questions[idx] = { ...state.questions[idx], ...qData };
+        }
+        cancelEditQuestion();
+        saveAndBroadcast();
+        alert('✅ 已更新題目！');
+      } else {
+        state.questions.push({ id: Date.now(), ...qData });
+        cancelEditQuestion();
+        saveAndBroadcast();
+        alert('✅ 已新增到題庫！');
+      }
+    }
+
+    function deleteQuestion(id) {
+      if (editingQuestionId === id) cancelEditQuestion();
+      state.questions = state.questions.filter(q => q.id !== id);
+      if (state.currentQIndex >= state.questions.length) state.currentQIndex = 0;
+      saveAndBroadcast();
+    }
+
+    // ======== 主題顏色、背景圖、背景音樂 ========
+    document.getElementById('themeBgInput').addEventListener('change', async (e) => {
+      if (e.target.files[0]) {
+        state.theme.bgData = await compressImageFile(e.target.files[0], 1280);
+      }
+    });
+    document.getElementById('bgmUploadInput').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      const audio = document.getElementById('bgmPlayer');
+      audio.src = url;
+      audio.play().catch(() => {});
+    });
+    function applyThemeSettings() {
+      state.theme.primary = document.getElementById('themePrimary').value;
+      state.theme.accent = document.getElementById('themeAccent').value;
+      saveAndBroadcast();
+    }
+
+    // ======== 交換禮物環節 ========
+    function saveGiftQuestions() {
+      const lines = document.getElementById('giftQuestionsEditor').value.split('\n').map(s => s.trim()).filter(Boolean);
+      if (!lines.length) return alert('至少要有一題喔！');
+      state.giftQuestions = lines;
+      saveAndBroadcast();
+      alert('✅ 禮物問題已更新！');
+    }
+    function submitGiftAnswers() {
+      if (!me) return alert('請先到「加入遊戲」取名加入！');
+      const p = state.players.find(x => x.id === me.id);
+      if (!p) return;
+      const answers = state.giftQuestions.map((_, i) => (document.getElementById('giftAns_' + i)?.value || '').trim());
+      if (answers.some(a => !a)) return alert('請把每一題描述都填完喔！');
+      p.giftAnswers = answers;
+      document.getElementById('giftFormStatus').textContent = '✅ 已送出！等大家填完就能抽籤囉！';
+      saveAndBroadcast();
+    }
+    function toggleGiftHidden(playerId) {
+      const p = state.players.find(x => x.id === playerId);
+      if (p) { p.giftHidden = !p.giftHidden; saveAndBroadcast(); }
+    }
+    function hostTriggerGiftDraw() {
+      const allReady = state.players.length > 0 && state.players.every(p => p.giftAnswers && p.giftAnswers.length);
+      if (!allReady) return alert('要等本場次「所有玩家」都填完禮物問題才能開始抽籤喔！');
+      switchTab('gift');
+      const box = document.getElementById('rouletteDisplay');
+      let ticks = 0;
+      const spin = setInterval(() => {
+        const rand = state.players[Math.floor(Math.random() * state.players.length)];
+        box.textContent = `🎰 輪轉抽籤中：${rand.name} ...`;
+        ticks++;
+        if (ticks >= 16) {
+          clearInterval(spin);
+          const chosen = state.players[Math.floor(Math.random() * state.players.length)];
+          state.giftTurnPlayerId = chosen.id;
+          box.textContent = `🎉 恭喜第一位：${chosen.name}！請選一份禮物描述！`;
+          saveAndBroadcast();
+        }
+      }, 110);
+    }
+    function pickGift(ownerId) {
+      if (!state.giftTurnPlayerId) return alert('請先由管理者按「開始交換禮物輪轉抽籤」喔！');
+      const picker = state.players.find(x => x.id === state.giftTurnPlayerId);
+      const owner = state.players.find(x => x.id === ownerId);
+      if (!owner || owner.giftPicked) return;
+      owner.giftPicked = true;
+      currentPhotoContext = { ownerName: owner.name, pickerName: picker ? picker.name : '神秘玩家' };
+      document.getElementById('photoModalDesc').textContent = `${currentPhotoContext.pickerName} 選到了「${owner.name}」的禮物！快拍張照留念吧！`;
+      document.getElementById('photoModal').classList.remove('hidden');
+      state.giftTurnPlayerId = owner.id; // 接著換被抽到的人選下一個
+      saveAndBroadcast();
+    }
+    async function saveGiftPhoto() {
+      const file = document.getElementById('giftPhotoInput').files[0];
+      let dataUrl = makeSvgLogo('#166534', '#facc15', '🎁', currentPhotoContext?.ownerName || '');
+      if (file) dataUrl = await compressImageFile(file, 420);
+      state.photoWall.unshift({ id: Date.now(), ...currentPhotoContext, photoData: dataUrl });
+      document.getElementById('giftPhotoInput').value = '';
+      closePhotoModal();
+      saveAndBroadcast();
+    }
+    function closePhotoModal() { document.getElementById('photoModal').classList.add('hidden'); }
+
+    // ======== 畫面渲染 ========
+    function renderAll() {
+      // 套用主題
+      document.documentElement.style.setProperty('--primary', state.theme.primary || '#14532d');
+      document.documentElement.style.setProperty('--accent', state.theme.accent || '#facc15');
+      document.documentElement.style.setProperty('--bg-image', state.theme.bgData ? `url(${state.theme.bgData})` : 'none');
+      document.getElementById('roomBadge').textContent = `房間：${state.room}`;
+      document.getElementById('onlineCount').textContent = state.players.length;
+      document.getElementById('joinedList').innerHTML = state.players
+        .map(p => `<span class="badge" style="display:flex;align-items:center;gap:6px;"><img class="avatar-sm" style="width:22px;height:22px;" src="${p.avatar}"/>${p.name}</span>`).join('');
+
+      // 控制「加入 2 位測試夥伴」按鈕是否顯示（僅管理者可開啟）
+      const demoBtn = document.getElementById('demoPlayersBtn');
+      if (demoBtn) demoBtn.classList.toggle('hidden', !state.showDemoButton);
+      const toggleDemoEl = document.getElementById('toggleDemoBtn');
+      if (toggleDemoEl) toggleDemoEl.textContent = state.showDemoButton ? '🧪 測試者按鈕：開啟' : '🧪 測試者按鈕：關閉';
+
+      // 猜題區：未開始、暫停或整場結束時不顯示題目；
+      // 但若本題已結束 (questionEnded=true 且仍在 playing)，則停留在該題「公布答案」頁面直到管理者按下一題
+      const q = getCurrentQuestionObj();
+      const isRevealingAnswer = state.sessionStatus === 'playing' && state.questionActive && state.questionEnded;
+      const isPlayingNow = state.sessionStatus === 'playing' && state.questionActive;
+      const showActiveQ = Boolean(q && isPlayingNow);
+      const waitBox = document.getElementById('playWaitingBox');
+      if (waitBox) {
+        const msgMap = {
+          idle: '等待管理者開始測驗…',
+          paused: '測驗已暫停，請稍候…',
+          ended: '本回合測驗已結束！'
+        };
+        const h2 = waitBox.querySelector('h2');
+        if (h2) h2.textContent = msgMap[state.sessionStatus] || '等待管理者開始題目…';
+      }
+      document.getElementById('playWaitingBox').classList.toggle('hidden', showActiveQ);
+      document.getElementById('playActiveBox').classList.toggle('hidden', !showActiveQ);
+      if (showActiveQ) {
+        const totalQ = (state.questionOrder && state.questionOrder.length) ? state.questionOrder.length : state.questions.length;
+        document.getElementById('playQProgress').textContent = `第 ${state.currentQIndex + 1} 題 / 共 ${totalQ} 題（隨機不重複）`;
+        const img = document.getElementById('playLogoImg');
+        if (img.src !== q.image) {
+          img.style.transition = 'none';
+          img.src = q.image;
+        }
+        const stepPct = Math.min(0.9, Math.max(0.05, Number(q.zoomStepPct ?? 20) / 100));
+        const baseZoom = Math.max(1, Number(q.cropZoom || 3.5));
+        const isLastStep = state.currentStep >= Math.max(1, Number(q.steps || 4)) - 1;
+        if (isLastStep || isRevealingAnswer) {
+          img.style.transformOrigin = '50% 50%';
+          img.style.transform = 'scale(0.92)';
+          document.getElementById('playStepBadge').textContent = isRevealingAnswer ? '✅ 本題公布答案' : '完整圖片 (1.0x)';
+        } else {
+          const rawScale = baseZoom * Math.pow(1 - stepPct, state.currentStep);
+          const scale = Math.max(1, Number(rawScale.toFixed(2)));
+          img.style.transformOrigin = `${q.cropX}% ${q.cropY}%`;
+          img.style.transform = `scale(${scale})`;
+          document.getElementById('playStepBadge').textContent = `第 ${state.currentStep + 1}/${q.steps} 段 (${scale}x)`;
+        }
+        const nextRank = (state.solvedByIds || []).length;
+        const nextPts = Math.max(10, Math.round(q.maxPoints * Math.max(0.1, 1 - nextRank * 0.1)));
+        document.getElementById('playPointsBadge').textContent = `下一位可得 ${nextPts} 分`;
+        if (isRevealingAnswer) {
+          document.getElementById('playHintText').textContent = `🎉 正確答案：${q.title}（等待管理者按「下一題」）`;
+        } else {
+          document.getElementById('playHintText').textContent = q.hint ? `💡 提示：${q.hint}` : '';
+        }
+      }
+
+      // 排行榜
+      const sorted = [...state.players].sort((a, b) => b.score - a.score);
+      const topScore = sorted[0]?.score || 0;
+      document.getElementById('leaderboard').innerHTML = sorted.length
+        ? sorted.map((p, i) => `
+            <div class="lb-item ${i === 0 ? 'top1' : ''}">
+              <strong>#${i + 1}</strong>
+              <img class="avatar-sm" src="${p.avatar}" />
+              <div>
+                <div><strong>${p.name}</strong></div>
+                <div style="font-size:0.75rem;color:#64748b;">${i === 0 ? '領先中！' : `落後第一名 ${topScore - p.score} 分`}</div>
+              </div>
+              <div class="lb-score">${p.score} 分</div>
+            </div>`).join('')
+        : '<p style="color:#64748b;">還沒有玩家加入喔！</p>';
+
+      // 頒獎台
+      const order = [sorted[1], sorted[0], sorted[2]];
+      const labels = [{ cls: 'p2', medal: '🥈 第 2 名' }, { cls: 'p1', medal: '🥇 第 1 名' }, { cls: 'p3', medal: '🥉 第 3 名' }];
+      document.getElementById('podiumBox').innerHTML = order.map((p, i) => p ? `
+        <div class="podium-col">
+          <img class="avatar-sm" style="width:58px;height:58px;margin-bottom:6px;" src="${p.avatar}" />
+          <div style="font-weight:800;margin-bottom:4px;">${p.name}</div>
+          <div class="podium-block ${labels[i].cls}"><div>${labels[i].medal}</div><div>${p.score} 分</div></div>
+        </div>` : '').join('');
+
+      // 交換禮物區
+      const qBox = document.getElementById('giftQuestionsContainer');
+      if (qBox.children.length !== state.giftQuestions.length) {
+        qBox.innerHTML = state.giftQuestions.map((text, i) => `
+          <label>${i + 1}. ${text}</label>
+          <input id="giftAns_${i}" placeholder="請填寫你的禮物線索" />`).join('');
+      }
+      const doneCount = state.players.filter(p => p.giftAnswers && p.giftAnswers.length).length;
+      document.getElementById('giftReadyBadge').textContent = `完成進度：${doneCount} / ${state.players.length}`;
+      const turnPlayer = state.players.find(p => p.id === state.giftTurnPlayerId);
+      document.getElementById('giftTurnStatus').textContent = turnPlayer
+        ? `👉 現在輪到「${turnPlayer.name}」選擇一份禮物描述！`
+        : '';
+
+      document.getElementById('giftCardsGrid').innerHTML = state.players
+        .filter(p => p.giftAnswers && p.giftAnswers.length)
+        .map((p, idx) => `
+          <div class="gift-card ${p.giftPicked ? 'picked' : ''}">
+            <div class="badge ${p.giftPicked ? '' : 'red'}">禮物 #${idx + 1} ${p.giftPicked ? '（已抽走）' : ''}</div>
+            <div style="margin:8px 0;font-size:0.9rem;">
+              ${p.giftHidden
+                ? '<em>🔒 管理者已隱藏這份描述</em>'
+                : p.giftAnswers.map((a, i) => `<div><strong>${i + 1}.</strong> ${a}</div>`).join('')}
+            </div>
+            ${!p.giftPicked ? `<button style="width:100%;" onclick="pickGift('${p.id}')">選這一份！</button>` : ''}
+          </div>`).join('');
+
+      document.getElementById('photoWall').innerHTML = state.photoWall.length
+        ? state.photoWall.map(ph => `
+            <div class="photo-item">
+              <img src="${ph.photoData}" />
+              <div style="font-size:0.82rem;margin-top:6px;"><strong>${ph.pickerName}</strong> 抽到 <strong>${ph.ownerName}</strong> 的禮物</div>
+            </div>`).join('')
+        : '<p style="color:#64748b;">還沒有留念照片，抽籤開始後就能拍照上傳囉！</p>';
+
+      // 管理者後台
+      document.getElementById('adminQuestionList').innerHTML = state.questions.map((item, i) => `
+        <div class="q-list-item">
+          <img src="${item.image}" style="width:44px;height:44px;object-fit:contain;background:#fff;border-radius:8px;" />
+          <div style="flex:1;">
+            <strong>${i + 1}. ${item.title}</strong>
+            <div style="font-size:0.78rem;color:#475569;">${item.maxPoints} 分・${item.steps} 段縮放</div>
+          </div>
+          <button style="padding:6px 10px;" onclick="editQuestion(${item.id})">編輯</button>
+          <button class="danger" style="padding:6px 10px;" onclick="deleteQuestion(${item.id})">刪除</button>
+        </div>`).join('');
+
+      const gEd = document.getElementById('giftQuestionsEditor');
+      if (document.activeElement !== gEd) gEd.value = state.giftQuestions.join('\n');
+
+      document.getElementById('adminGiftModList').innerHTML = state.players.map(p => `
+        <div class="row" style="justify-content:space-between;background:#f8fafc;padding:8px 12px;border-radius:10px;margin-bottom:6px;">
+          <span><strong>${p.name}</strong>（${p.giftAnswers ? '已填寫' : '未填寫'}）</span>
+          <button class="secondary" style="color:#1f2937;" onclick="toggleGiftHidden('${p.id}')">${p.giftHidden ? '目前：隱藏（點此顯示）' : '目前：顯示（點此隱藏）'}</button>
+        </div>`).join('');
+
+      const hRoom = document.getElementById('hostRoomInput');
+      if (hRoom && document.activeElement !== hRoom) hRoom.value = state.room || 'XMAS2026';
+      const hLimit = document.getElementById('hostTimeLimitInput');
+      if (hLimit && document.activeElement !== hLimit) hLimit.value = Number(state.questionTimeLimitSec || 0);
+
+      // 答對後鎖定輸入框與按鈕
+      const meSolved = me && Array.isArray(state.solvedByIds) && state.solvedByIds.includes(me.id);
+      const lockedInput = Boolean(meSolved || state.questionEnded);
+      const ansInput = document.getElementById('answerInput');
+      const ansBtn = document.getElementById('submitAnswerBtn');
+      if (ansInput) {
+        ansInput.disabled = lockedInput;
+        ansInput.placeholder = meSolved ? '你已答對，本題已鎖定' : (state.questionEnded ? '本題已結束' : '輸入品牌名稱後送出！');
+      }
+      if (ansBtn) ansBtn.disabled = lockedInput;
+
+      // 專注模式鎖定其他分頁
+      const lockNow = isFocusLocked();
+      document.body.classList.toggle('focus-lock', lockNow);
+      const lockBanner = document.getElementById('focusLockBanner');
+      if (lockBanner) lockBanner.classList.toggle('hidden', !lockNow);
+
+      // 若本機 sessionStorage 的玩家已被管理者清空，提示重新加入 NEW GAME
+      if (me && !state.players.some(p => p.id === me.id) && !sessionStorage.getItem('xmas_cleared_notice')) {
+        sessionStorage.setItem('xmas_cleared_notice', '1');
+        me = null;
+        sessionStorage.removeItem('xmas_me');
+        document.getElementById('joinStatus').textContent = '管理者已清空本場次資料，請重新輸入暱稱開始 NEW GAME！';
+      }
+
+      updateTimerBadge();
+    }
+
+    function updateTimerBadge() {
+      const badge = document.getElementById('playTimerBadge');
+      if (!badge) return;
+      if (!state.questionActive) {
+        badge.textContent = '⏱️ 等待中';
+        return;
+      }
+      if (!state.questionEndTime || Number(state.questionTimeLimitSec) === 0) {
+        badge.textContent = '⏱️ 不限時';
+        return;
+      }
+      const leftSec = Math.max(0, Math.ceil((state.questionEndTime - Date.now()) / 1000));
+      badge.textContent = `⏱️ ${leftSec}s`;
+      if (leftSec <= 0 && !state.questionEnded) {
+        state.questionEnded = true;
+        renderAll();
+      }
+    }
+
+    setInterval(updateTimerBadge, 500);
+
+    initFirebaseSync();
+    renderAll();
+  </script>
+</body>
+</html>
