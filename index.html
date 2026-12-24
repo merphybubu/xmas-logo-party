@@ -733,11 +733,14 @@
         }
       });
 
+      const pageLoadedAt = Date.now();
       activeTauntRef = db.ref('rooms/' + cleanRoom + '/taunt');
       activeTauntRef.on('value', (snap) => {
         const t = snap.val();
-        if (t && t.id && t.id !== lastTauntId) {
-          lastTauntId = t.id;
+        if (!t || !t.id || t.id === lastTauntId) return;
+        lastTauntId = t.id;
+        const ageMs = t.ts ? (Date.now() - Number(t.ts)) : 999999;
+        if (ageMs <= 15000 && Number(t.ts || 0) >= pageLoadedAt - 5000) {
           showTaunt(t.winnerName, t.winnerAvatar, t.points, t.answerTitle);
         }
       });
@@ -771,7 +774,7 @@
       if (channel) channel.postMessage({ type: 'TAUNT', winnerName, winnerAvatar, points, answerTitle });
       if (db) {
         const cleanRoom = (state.room || 'XMAS2026').replace(/[.#$\[\]]/g, '_');
-        const tauntPayload = { id: Date.now() + '_' + Math.random().toString(36).slice(2, 6), winnerName, winnerAvatar, points, answerTitle };
+        const tauntPayload = { id: Date.now() + '_' + Math.random().toString(36).slice(2, 6), ts: Date.now(), winnerName, winnerAvatar, points, answerTitle };
         lastTauntId = tauntPayload.id;
         db.ref('rooms/' + cleanRoom + '/taunt').set(tauntPayload).catch((err) => console.error(err));
       }
@@ -984,6 +987,10 @@
       state.questionSolvedBy = null;
       state.questionEnded = false;
       state.questionActive = false;
+      if (db) {
+        const cleanRoom = (state.room || 'XMAS2026').replace(/[.#$\[\]]/g, '_');
+        db.ref('rooms/' + cleanRoom + '/taunt').remove().catch(() => {});
+      }
       saveAndBroadcast();
       alert('✅ 已清空所有參與者資料！');
     }
