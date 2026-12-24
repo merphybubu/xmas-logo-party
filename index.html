@@ -293,6 +293,24 @@
         font-size: 0.95rem;
       }
     }
+
+    body.focus-lock header .nav-btns,
+    body.focus-lock .nav-btns {
+      pointer-events: none;
+      opacity: 0.35;
+    }
+    .focus-banner {
+      background: #fef9c3;
+      color: #854d0e;
+      border: 2px solid #eab308;
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-weight: 800;
+      font-size: 0.88rem;
+      margin-bottom: 10px;
+      text-align: center;
+    }
+
   </style>
 
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -355,6 +373,7 @@
 
     <!-- 2. 玩家猜題對戰介面（絕不顯示題庫清單） -->
     <section id="tab-play" class="hidden">
+      <div id="focusLockBanner" class="focus-banner hidden">🎯 猜題進行中！已鎖定分頁切換，專心搶答吧！</div>
       <div class="grid-2">
         <div class="panel" style="text-align:center;">
           <div id="playWaitingBox" style="padding:48px 16px;">
@@ -368,6 +387,7 @@
               <span id="playQProgress" class="badge">第 1 題</span>
               <span id="playStepBadge" class="badge gold">縮放階段 -</span>
               <span id="playPointsBadge" class="badge red">滿分 -</span>
+              <span id="playTimerBadge" class="badge" style="background:#0f172a;">⏱️ 不限時</span>
             </div>
 
             <h2 style="margin:12px 0 6px;">這是哪一個台灣品牌？</h2>
@@ -376,9 +396,9 @@
             </div>
             <p id="playHintText" style="color:#475569; min-height:24px; font-weight:700;"></p>
 
-            <div class="row" style="justify-content:center; margin-top:10px;">
+            <div id="answerFormRow" class="row" style="justify-content:center; margin-top:10px;">
               <input id="answerInput" placeholder="輸入品牌名稱後送出！" style="max-width:260px;" />
-              <button onclick="submitAnswer()">🚀 送出答案</button>
+              <button id="submitAnswerBtn" onclick="submitAnswer()">🚀 送出答案</button>
             </div>
             <p id="answerFeedback" style="font-weight:800; min-height:24px; margin-top:8px;"></p>
           </div>
@@ -455,6 +475,18 @@
           <button class="secondary" style="color:#1f2937;" onclick="hostNextQuestion()">⏭️ 下一題</button>
           <button class="danger" onclick="hostTriggerGiftDraw()">🎲 開始交換禮物輪轉抽籤</button>
           <button id="toggleDemoBtn" class="secondary" style="color:#1f2937;" onclick="toggleDemoButton()">🧪 測試者按鈕：關閉</button>
+          <button class="danger" onclick="clearAllPlayers()">🗑️ 清空所有參與者（NEW GAME）</button>
+        </div>
+        <div class="row" style="margin-top:8px; padding:10px; background:#f1f5f9; border-radius:12px;">
+          <div style="flex:1; min-width:160px;">
+            <label style="margin:0 0 4px;">自訂房間編號</label>
+            <input id="hostRoomInput" placeholder="例如：702XMAS" />
+          </div>
+          <div style="flex:1; min-width:160px;">
+            <label style="margin:0 0 4px;">本題倒數秒數（0 = 不限時）</label>
+            <input id="hostTimeLimitInput" type="number" min="0" max="300" value="20" />
+          </div>
+          <button onclick="applyHostRoomAndTimer()" style="align-self:flex-end;">💾 套用房間與時限</button>
         </div>
       </div>
 
@@ -622,6 +654,10 @@
       questionActive: false,
       showDemoButton: false,
       questionSolvedBy: null,
+      questionEnded: false,
+      solvedByIds: [],
+      questionTimeLimitSec: 20, // 0 表示不限時
+      questionEndTime: null,
       stepStartTime: Date.now(),
       giftQuestions: ['這個禮物的顏色是什麼？', '它適合什麼場合使用？', '用三個字形容收到它的人'],
       giftTurnPlayerId: null,
@@ -679,10 +715,14 @@
       activeRoomRef.on('value', (snap) => {
         const remoteState = snap.val();
         if (remoteState) {
+          const playersArr = Array.isArray(remoteState.players)
+            ? remoteState.players
+            : (remoteState.players && typeof remoteState.players === 'object' ? Object.values(remoteState.players) : []);
           state = {
             ...defaultState,
             ...remoteState,
-            players: Array.isArray(remoteState.players) ? remoteState.players : [],
+            players: playersArr,
+            solvedByIds: Array.isArray(remoteState.solvedByIds) ? remoteState.solvedByIds : [],
             questions: Array.isArray(remoteState.questions) ? remoteState.questions : defaultState.questions,
             giftQuestions: Array.isArray(remoteState.giftQuestions) ? remoteState.giftQuestions : defaultState.giftQuestions,
             photoWall: Array.isArray(remoteState.photoWall) ? remoteState.photoWall : [],
@@ -769,13 +809,27 @@
     }
 
     // ======== 頁籤切換 ========
+    function isFocusLocked() {
+      const playVisible = !document.getElementById('tab-play').classList.contains('hidden');
+      const meSolved = me && Array.isArray(state.solvedByIds) && state.solvedByIds.includes(me.id);
+      return !adminLoggedIn && playVisible && state.questionActive && !state.questionEnded && !meSolved;
+    }
+
     function switchTab(name) {
+      if (isFocusLocked() && name !== 'play') {
+        alert('🎯 猜題進行中不能跳出其他分頁喔！請先作答或等本題結束。');
+        return;
+      }
       ['join', 'play', 'gift', 'podium', 'admin-gate', 'admin'].forEach(t => {
         document.getElementById('tab-' + t).classList.toggle('hidden', t !== name);
       });
       renderAll();
     }
     function openAdminGate() {
+      if (isFocusLocked()) {
+        alert('🎯 猜題進行中不能跳出其他分頁喔！');
+        return;
+      }
       switchTab(adminLoggedIn ? 'admin' : 'admin-gate');
     }
     function loginAdmin() {
@@ -844,7 +898,9 @@
       }
       me = { id: p.id, name: p.name };
       sessionStorage.setItem('xmas_me', JSON.stringify(me));
+      sessionStorage.removeItem('xmas_cleared_notice');
       document.getElementById('joinStatus').textContent = `歡迎 ${name} 加入房間 ${room}！`;
+      if (db) bindRoomListeners(room);
       saveAndBroadcast();
     }
 
@@ -867,12 +923,19 @@
     }
 
     // ======== 管理者控場 ========
+    function startTimerForCurrentQuestion() {
+      const limitSec = Number(state.questionTimeLimitSec) || 0;
+      state.questionEndTime = limitSec > 0 ? Date.now() + limitSec * 1000 : null;
+      state.questionEnded = false;
+      state.solvedByIds = [];
+    }
     function hostStartQuestion() {
       if (!state.questions.length) return alert('題庫是空的，請先新增題目！');
       state.questionActive = true;
       state.currentStep = 0;
       state.questionSolvedBy = null;
       state.stepStartTime = Date.now();
+      startTimerForCurrentQuestion();
       saveAndBroadcast();
     }
     function hostNextZoom() {
@@ -888,6 +951,7 @@
       const q = state.questions[state.currentQIndex];
       if (!q) return;
       state.currentStep = q.steps - 1;
+      state.questionEnded = true;
       state.questionSolvedBy = state.questionSolvedBy || '已由管理者公布答案';
       saveAndBroadcast();
     }
@@ -898,7 +962,30 @@
       state.questionSolvedBy = null;
       state.questionActive = true;
       state.stepStartTime = Date.now();
+      startTimerForCurrentQuestion();
       saveAndBroadcast();
+    }
+    function applyHostRoomAndTimer() {
+      const newRoom = (document.getElementById('hostRoomInput').value || '').trim() || 'XMAS2026';
+      const limitSec = Math.max(0, Number(document.getElementById('hostTimeLimitInput').value) || 0);
+      state.room = newRoom;
+      state.questionTimeLimitSec = limitSec;
+      if (state.questionActive) startTimerForCurrentQuestion();
+      if (db) bindRoomListeners(newRoom);
+      saveAndBroadcast();
+      alert(`✅ 已更新房間為 ${newRoom}，倒數設定為 ${limitSec === 0 ? '不限時' : limitSec + ' 秒'}！`);
+    }
+    function clearAllPlayers() {
+      if (!confirm('確定要刪除本場次所有參與者資料嗎？大家重新加入將會是 NEW GAME！')) return;
+      state.players = [];
+      state.giftTurnPlayerId = null;
+      state.photoWall = [];
+      state.solvedByIds = [];
+      state.questionSolvedBy = null;
+      state.questionEnded = false;
+      state.questionActive = false;
+      saveAndBroadcast();
+      alert('✅ 已清空所有參與者資料！');
     }
 
     // ======== 玩家送出答案 & Kahoot 速度計分 ========
@@ -907,25 +994,38 @@
       if (!me) return alert('請先到「加入遊戲」取名並加入派對！');
       const q = state.questions[state.currentQIndex];
       if (!q || !state.questionActive) return alert('管理者還沒開始題目喔！');
-      if (state.questionSolvedBy) return;
+      if (state.questionEnded) return alert('本題已結束！');
+      state.solvedByIds = Array.isArray(state.solvedByIds) ? state.solvedByIds : [];
+      if (state.solvedByIds.includes(me.id)) return alert('你這題已經答對並鎖定囉！');
+      if (state.questionEndTime && Date.now() > state.questionEndTime) {
+        state.questionEnded = true;
+        saveAndBroadcast();
+        return alert('時間到囉！');
+      }
 
       const guess = norm(document.getElementById('answerInput').value);
       if (!guess) return;
       const valid = [q.title, ...(q.aliases || [])].map(norm);
       if (valid.includes(guess)) {
-        const elapsed = (Date.now() - state.stepStartTime) / 1000;
-        const speedBonus = Math.max(0.4, 1 - elapsed / 20);
-        const stepFactor = 1 - (state.currentStep / Math.max(1, q.steps)) * 0.45;
-        const earned = Math.round(q.maxPoints * stepFactor * speedBonus);
+        let speedRatio = 0.65;
+        if (state.questionEndTime && state.questionTimeLimitSec > 0) {
+          const remainMs = Math.max(0, state.questionEndTime - Date.now());
+          speedRatio = remainMs / (state.questionTimeLimitSec * 1000);
+        } else {
+          const elapsedSec = Math.max(0, (Date.now() - state.stepStartTime) / 1000);
+          speedRatio = Math.max(0.15, 1 - elapsedSec / 45);
+        }
+        const kahootFactor = 0.5 + 0.5 * Math.max(0, Math.min(1, speedRatio));
+        const earned = Math.max(100, Math.round(q.maxPoints * kahootFactor));
 
         const p = state.players.find(x => x.id === me.id);
         if (p) p.score += earned;
+        state.solvedByIds.push(me.id);
         state.questionSolvedBy = p ? p.name : me.name;
-        state.currentStep = q.steps - 1; // 答對後顯示完整圖片
         document.getElementById('answerInput').value = '';
-        document.getElementById('answerFeedback').textContent = `🎉 答對了！獲得 +${earned} 分！`;
+        document.getElementById('answerFeedback').textContent = `🎉 答對了！獲得 +${earned} 分（已鎖定作答）！`;
         saveAndBroadcast();
-        broadcastTaunt(p.name, p.avatar, earned, q.title);
+        broadcastTaunt(p ? p.name : me.name, p ? p.avatar : '', earned, q.title);
       } else {
         document.getElementById('answerFeedback').textContent = '❌ 差一點點！再觀察看看或等下一段放大！';
       }
@@ -1190,7 +1290,60 @@
           <span><strong>${p.name}</strong>（${p.giftAnswers ? '已填寫' : '未填寫'}）</span>
           <button class="secondary" style="color:#1f2937;" onclick="toggleGiftHidden('${p.id}')">${p.giftHidden ? '目前：隱藏（點此顯示）' : '目前：顯示（點此隱藏）'}</button>
         </div>`).join('');
+
+      const hRoom = document.getElementById('hostRoomInput');
+      if (hRoom && document.activeElement !== hRoom) hRoom.value = state.room || 'XMAS2026';
+      const hLimit = document.getElementById('hostTimeLimitInput');
+      if (hLimit && document.activeElement !== hLimit) hLimit.value = Number(state.questionTimeLimitSec || 0);
+
+      // 答對後鎖定輸入框與按鈕
+      const meSolved = me && Array.isArray(state.solvedByIds) && state.solvedByIds.includes(me.id);
+      const lockedInput = Boolean(meSolved || state.questionEnded);
+      const ansInput = document.getElementById('answerInput');
+      const ansBtn = document.getElementById('submitAnswerBtn');
+      if (ansInput) {
+        ansInput.disabled = lockedInput;
+        ansInput.placeholder = meSolved ? '你已答對，本題已鎖定' : (state.questionEnded ? '本題已結束' : '輸入品牌名稱後送出！');
+      }
+      if (ansBtn) ansBtn.disabled = lockedInput;
+
+      // 專注模式鎖定其他分頁
+      const lockNow = isFocusLocked();
+      document.body.classList.toggle('focus-lock', lockNow);
+      const lockBanner = document.getElementById('focusLockBanner');
+      if (lockBanner) lockBanner.classList.toggle('hidden', !lockNow);
+
+      // 若本機 sessionStorage 的玩家已被管理者清空，提示重新加入 NEW GAME
+      if (me && !state.players.some(p => p.id === me.id) && !sessionStorage.getItem('xmas_cleared_notice')) {
+        sessionStorage.setItem('xmas_cleared_notice', '1');
+        me = null;
+        sessionStorage.removeItem('xmas_me');
+        document.getElementById('joinStatus').textContent = '管理者已清空本場次資料，請重新輸入暱稱開始 NEW GAME！';
+      }
+
+      updateTimerBadge();
     }
+
+    function updateTimerBadge() {
+      const badge = document.getElementById('playTimerBadge');
+      if (!badge) return;
+      if (!state.questionActive) {
+        badge.textContent = '⏱️ 等待中';
+        return;
+      }
+      if (!state.questionEndTime || Number(state.questionTimeLimitSec) === 0) {
+        badge.textContent = '⏱️ 不限時';
+        return;
+      }
+      const leftSec = Math.max(0, Math.ceil((state.questionEndTime - Date.now()) / 1000));
+      badge.textContent = `⏱️ ${leftSec}s`;
+      if (leftSec <= 0 && !state.questionEnded) {
+        state.questionEnded = true;
+        renderAll();
+      }
+    }
+
+    setInterval(updateTimerBadge, 500);
 
     initFirebaseSync();
     renderAll();
