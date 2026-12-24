@@ -535,7 +535,10 @@
           <div class="logo-stage" style="width:220px; margin:12px auto;">
             <img id="adminPreviewImg" alt="預覽" src="" />
           </div>
-          <button onclick="addQuestion()" style="width:100%;">💾 儲存這道題目到題庫</button>
+          <div class="row" style="gap:8px;">
+            <button id="saveQuestionBtn" onclick="addQuestion()" style="flex:1;">💾 儲存這道題目到題庫</button>
+            <button id="cancelEditBtn" class="secondary hidden" onclick="cancelEditQuestion()" style="color:#1f2937;">取消編輯</button>
+          </div>
         </div>
 
         <!-- 題庫清單 + 外觀與音樂設定 -->
@@ -669,6 +672,7 @@
     let me = JSON.parse(sessionStorage.getItem('xmas_me') || 'null');
     let adminLoggedIn = false;
     let pendingUploadImage = '';
+    let editingQuestionId = null;
     let currentPhotoContext = null;
 
     // ======== Firebase Realtime Database 跨裝置連線設定 ========
@@ -1061,13 +1065,52 @@
       }
     });
 
+    function editQuestion(id) {
+      const q = state.questions.find(item => item.id === id);
+      if (!q) return;
+      editingQuestionId = q.id;
+      document.getElementById('qTitleInput').value = q.title || '';
+      document.getElementById('qAliasInput').value = (q.aliases || []).join(', ');
+      document.getElementById('qPointsInput').value = q.maxPoints || 1000;
+      document.getElementById('qStepsInput').value = q.steps || 4;
+      document.getElementById('qHintInput').value = q.hint || '';
+      document.getElementById('cropXInput').value = q.cropX ?? 25;
+      document.getElementById('cropYInput').value = q.cropY ?? 25;
+      document.getElementById('cropZoomInput').value = q.cropZoom ?? 3.5;
+      pendingUploadImage = q.image || '';
+      document.getElementById('adminPreviewImg').src = pendingUploadImage;
+      document.getElementById('qImageInput').value = '';
+      updateCropPreview();
+      document.getElementById('saveQuestionBtn').textContent = '💾 更新這道題目';
+      document.getElementById('cancelEditBtn').classList.remove('hidden');
+      document.getElementById('qTitleInput').focus();
+    }
+
+    function cancelEditQuestion() {
+      editingQuestionId = null;
+      document.getElementById('qTitleInput').value = '';
+      document.getElementById('qAliasInput').value = '';
+      document.getElementById('qPointsInput').value = 1000;
+      document.getElementById('qStepsInput').value = 4;
+      document.getElementById('qHintInput').value = '';
+      document.getElementById('qImageInput').value = '';
+      document.getElementById('cropXInput').value = 25;
+      document.getElementById('cropYInput').value = 25;
+      document.getElementById('cropZoomInput').value = 3.5;
+      pendingUploadImage = '';
+      document.getElementById('adminPreviewImg').src = '';
+      updateCropPreview();
+      document.getElementById('saveQuestionBtn').textContent = '💾 儲存這道題目到題庫';
+      document.getElementById('cancelEditBtn').classList.add('hidden');
+    }
+
     function addQuestion() {
       const title = document.getElementById('qTitleInput').value.trim();
       if (!title || !pendingUploadImage) return alert('請填寫品牌答案並上傳一張 Logo 圖片喔！');
       const aliases = document.getElementById('qAliasInput').value.split(',').map(s => s.trim()).filter(Boolean);
-      state.questions.push({
-        id: Date.now(),
-        title, aliases,
+      const qData = {
+        title,
+        aliases,
         maxPoints: Number(document.getElementById('qPointsInput').value) || 1000,
         steps: Number(document.getElementById('qStepsInput').value) || 4,
         hint: document.getElementById('qHintInput').value.trim(),
@@ -1075,17 +1118,26 @@
         cropX: Number(document.getElementById('cropXInput').value),
         cropY: Number(document.getElementById('cropYInput').value),
         cropZoom: Number(document.getElementById('cropZoomInput').value)
-      });
-      document.getElementById('qTitleInput').value = '';
-      document.getElementById('qAliasInput').value = '';
-      document.getElementById('qHintInput').value = '';
-      pendingUploadImage = '';
-      document.getElementById('adminPreviewImg').src = '';
-      saveAndBroadcast();
-      alert('✅ 已新增到題庫！');
+      };
+
+      if (editingQuestionId !== null) {
+        const idx = state.questions.findIndex(q => q.id === editingQuestionId);
+        if (idx !== -1) {
+          state.questions[idx] = { ...state.questions[idx], ...qData };
+        }
+        cancelEditQuestion();
+        saveAndBroadcast();
+        alert('✅ 已更新題目！');
+      } else {
+        state.questions.push({ id: Date.now(), ...qData });
+        cancelEditQuestion();
+        saveAndBroadcast();
+        alert('✅ 已新增到題庫！');
+      }
     }
 
     function deleteQuestion(id) {
+      if (editingQuestionId === id) cancelEditQuestion();
       state.questions = state.questions.filter(q => q.id !== id);
       if (state.currentQIndex >= state.questions.length) state.currentQIndex = 0;
       saveAndBroadcast();
@@ -1286,6 +1338,7 @@
             <strong>${i + 1}. ${item.title}</strong>
             <div style="font-size:0.78rem;color:#475569;">${item.maxPoints} 分・${item.steps} 段縮放</div>
           </div>
+          <button style="padding:6px 10px;" onclick="editQuestion(${item.id})">編輯</button>
           <button class="danger" style="padding:6px 10px;" onclick="deleteQuestion(${item.id})">刪除</button>
         </div>`).join('');
 
