@@ -322,7 +322,7 @@
   <header>
     <h1>🎄 台灣品牌 Logo 猜猜樂＆聖誕交換禮物</h1>
     <div class="nav-btns">
-      <button class="secondary" onclick="switchTab('join')">🏠 加入遊戲</button>
+      <button id="navJoinBtn" class="secondary" onclick="switchTab('join')">🏠 加入遊戲</button>
       <button class="secondary" onclick="switchTab('play')">🎮 猜題對戰</button>
       <button class="secondary" onclick="switchTab('gift')">🎁 交換禮物</button>
       <button class="secondary" onclick="switchTab('podium')">🏆 頒獎台</button>
@@ -684,7 +684,7 @@
     };
 
     let state = JSON.parse(localStorage.getItem('xmas_logo_state') || 'null') || defaultState;
-    let me = JSON.parse(sessionStorage.getItem('xmas_me') || 'null');
+    let me = JSON.parse(localStorage.getItem('xmas_me') || sessionStorage.getItem('xmas_me') || 'null');
     let adminLoggedIn = false;
     let pendingUploadImage = '';
     let editingQuestionId = null;
@@ -919,11 +919,13 @@
         p.name = name; p.avatar = avatar;
       }
       me = { id: p.id, name: p.name };
+      localStorage.setItem('xmas_me', JSON.stringify(me));
       sessionStorage.setItem('xmas_me', JSON.stringify(me));
       sessionStorage.removeItem('xmas_cleared_notice');
       document.getElementById('joinStatus').textContent = `歡迎 ${name} 加入房間 ${room}！`;
       if (db) bindRoomListeners(room);
       saveAndBroadcast();
+      switchTab('play'); // 加入後自動進入猜題頁面，不再停留在加入頁
     }
 
     function addDemoPlayers() {
@@ -995,17 +997,21 @@
     }
     function hostStartQuestion() {
       if (!state.questions.length) return alert('題庫是空的，請先新增題目！');
-      ensureQuestionOrder();
-      if (state.quizFinished || state.currentQIndex >= state.questionOrder.length) {
-        alert('本回合所有題目已完成！請按「隨機洗牌新回合」開始下一輪。');
-        return;
+      // 若上一局已結束或全部題目已完成，按開始直接開啟全新一局（洗牌＋分數歸零可選，或至少重置回合狀態）
+      if (state.sessionStatus === 'ended' || state.quizFinished || !Array.isArray(state.questionOrder) || state.questionOrder.length !== state.questions.length || state.currentQIndex >= state.questionOrder.length) {
+        state.questionOrder = buildShuffledOrder();
+        state.usedQuestionIds = [];
+        state.currentQIndex = 0;
+        state.quizFinished = false;
       }
       const q = getCurrentQuestionObj();
       if (q && !state.usedQuestionIds.includes(q.id)) state.usedQuestionIds.push(q.id);
       state.sessionStatus = 'playing';
       state.questionActive = true;
+      state.questionEnded = false;
       state.currentStep = 0;
       state.questionSolvedBy = null;
+      state.solvedByIds = [];
       state.stepStartTime = Date.now();
       startTimerForCurrentQuestion();
       snapImageWithoutTransition(document.getElementById('playLogoImg'));
@@ -1020,6 +1026,18 @@
       state.sessionStatus = 'ended';
       state.questionActive = false;
       state.questionEnded = true;
+      state.questionEndTime = null;
+      state.solvedByIds = [];
+      state.questionSolvedBy = null;
+      state.currentStep = 0;
+      state.currentQIndex = 0;
+      state.quizFinished = true;
+      state.questionOrder = buildShuffledOrder();
+      state.usedQuestionIds = [];
+      if (db) {
+        const cleanRoom = (state.room || 'XMAS2026').replace(/[.#$\[\]]/g, '_');
+        db.ref('rooms/' + cleanRoom + '/taunt').remove().catch(() => {});
+      }
       saveAndBroadcast();
     }
     function hostNextZoom() {
@@ -1036,8 +1054,8 @@
       if (!q) return;
       state.currentStep = q.steps - 1;
       state.questionEnded = true;
-      state.sessionStatus = 'ended';
-      state.questionActive = false;
+      state.sessionStatus = 'playing'; // 保持在該題公布答案頁面，直到管理者按下一題才轉換
+      state.questionActive = true;
       state.questionSolvedBy = state.questionSolvedBy || '已由管理者公布答案';
       saveAndBroadcast();
     }
@@ -1099,7 +1117,7 @@
     function norm(s) { return (s || '').trim().toLowerCase().replace(/\s+/g, ''); }
     function submitAnswer() {
       if (!me) return alert('請先到「加入遊戲」取名並加入派對！');
-      const q = state.questions[state.currentQIndex];
+      const q = getCurrentQuestionObj();
       if (!q || !state.questionActive) return alert('管理者還沒開始題目喔！');
       if (state.questionEnded) return alert('本題已結束！');
       state.solvedByIds = Array.isArray(state.solvedByIds) ? state.solvedByIds : [];
@@ -1342,6 +1360,8 @@
       document.documentElement.style.setProperty('--accent', state.theme.accent || '#facc15');
       document.documentElement.style.setProperty('--bg-image', state.theme.bgData ? `url(${state.theme.bgData})` : 'none');
       document.getElementById('roomBadge').textContent = `房間：${state.room}`;
+      const navJoinBtn = document.getElementById('navJoinBtn');
+      if (navJoinBtn) navJoinBtn.classList.toggle('hidden', Boolean(me && state.players.some(p => p.id === me.id)));
       document.getElementById('onlineCount').textContent = state.players.length;
       document.getElementById('joinedList').innerHTML = state.players
         .map(p => `<span class="badge" style="display:flex;align-items:center;gap:6px;"><img class="avatar-sm" style="width:22px;height:22px;" src="${p.avatar}"/>${p.name}</span>`).join('');
@@ -1352,9 +1372,11 @@
       const toggleDemoEl = document.getElementById('toggleDemoBtn');
       if (toggleDemoEl) toggleDemoEl.textContent = state.showDemoButton ? '🧪 測試者按鈕：開啟' : '🧪 測試者按鈕：關閉';
 
-      // 猜題區：未開始、暫停或結束皆不顯示題目
+      // 猜題區：未開始、暫停或整場結束時不顯示題目；
+      // 但若本題已結束 (questionEnded=true 且仍在 playing)，則停留在該題「公布答案」頁面直到管理者按下一題
       const q = getCurrentQuestionObj();
-      const isPlayingNow = state.sessionStatus === 'playing' && state.questionActive && !state.questionEnded;
+      const isRevealingAnswer = state.sessionStatus === 'playing' && state.questionActive && state.questionEnded;
+      const isPlayingNow = state.sessionStatus === 'playing' && state.questionActive;
       const showActiveQ = Boolean(q && isPlayingNow);
       const waitBox = document.getElementById('playWaitingBox');
       if (waitBox) {
@@ -1379,10 +1401,10 @@
         const stepPct = Math.min(0.9, Math.max(0.05, Number(q.zoomStepPct ?? 20) / 100));
         const baseZoom = Math.max(1, Number(q.cropZoom || 3.5));
         const isLastStep = state.currentStep >= Math.max(1, Number(q.steps || 4)) - 1;
-        if (isLastStep) {
+        if (isLastStep || isRevealingAnswer) {
           img.style.transformOrigin = '50% 50%';
           img.style.transform = 'scale(0.92)';
-          document.getElementById('playStepBadge').textContent = '完整圖片 (1.0x)';
+          document.getElementById('playStepBadge').textContent = isRevealingAnswer ? '✅ 本題公布答案' : '完整圖片 (1.0x)';
         } else {
           const rawScale = baseZoom * Math.pow(1 - stepPct, state.currentStep);
           const scale = Math.max(1, Number(rawScale.toFixed(2)));
@@ -1393,7 +1415,11 @@
         const nextRank = (state.solvedByIds || []).length;
         const nextPts = Math.max(10, Math.round(q.maxPoints * Math.max(0.1, 1 - nextRank * 0.1)));
         document.getElementById('playPointsBadge').textContent = `下一位可得 ${nextPts} 分`;
-        document.getElementById('playHintText').textContent = q.hint ? `💡 提示：${q.hint}` : '';
+        if (isRevealingAnswer) {
+          document.getElementById('playHintText').textContent = `🎉 正確答案：${q.title}（等待管理者按「下一題」）`;
+        } else {
+          document.getElementById('playHintText').textContent = q.hint ? `💡 提示：${q.hint}` : '';
+        }
       }
 
       // 排行榜
@@ -1504,8 +1530,10 @@
       if (me && !state.players.some(p => p.id === me.id) && !sessionStorage.getItem('xmas_cleared_notice')) {
         sessionStorage.setItem('xmas_cleared_notice', '1');
         me = null;
+        localStorage.removeItem('xmas_me');
         sessionStorage.removeItem('xmas_me');
         document.getElementById('joinStatus').textContent = '管理者已清空本場次資料，請重新輸入暱稱開始 NEW GAME！';
+        if (!adminLoggedIn) switchTab('join');
       }
 
       updateTimerBadge();
@@ -1533,7 +1561,12 @@
     setInterval(updateTimerBadge, 500);
 
     initFirebaseSync();
-    renderAll();
+    if (me && me.id) {
+      document.getElementById('navJoinBtn').classList.add('hidden');
+      switchTab('play');
+    } else {
+      renderAll();
+    }
   </script>
 </body>
 </html>
