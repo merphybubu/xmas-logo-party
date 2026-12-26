@@ -311,6 +311,31 @@
       text-align: center;
     }
 
+
+    /* 獨立修復交換禮物拍照彈窗：置中全螢幕遮罩且可正常點擊 */
+    #photoModal.taunt-overlay {
+      position: fixed;
+      inset: 0;
+      top: 0;
+      left: 0;
+      transform: none;
+      width: 100vw;
+      height: 100vh;
+      background: rgba(0, 0, 0, 0.68);
+      pointer-events: auto;
+      z-index: 120;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    #photoModal .panel {
+      width: 100%;
+      max-width: 380px;
+      pointer-events: auto;
+      margin: 0;
+    }
+
   </style>
 
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
