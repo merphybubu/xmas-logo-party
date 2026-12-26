@@ -432,7 +432,10 @@
       <div style="margin-top:16px;">
         <div class="row" style="justify-content:space-between;">
           <h3>🎲 抽籤與選擇流程</h3>
-          <span id="giftReadyBadge" class="badge">完成進度：0 / 0</span>
+          <div class="row" style="gap:8px;">
+            <span id="giftReadyBadge" class="badge">完成進度：0 / 0</span>
+            <button type="button" class="secondary" style="color:#1f2937;" onclick="advanceGiftTurn()">⏭️ 下一位抽禮物</button>
+          </div>
         </div>
         <div id="rouletteDisplay" class="roulette-box">等待所有玩家完成禮物描述...</div>
         <p id="giftTurnStatus" style="font-weight:800; color:#b91c1c; text-align:center;"></p>
@@ -442,7 +445,10 @@
       </div>
 
       <div style="margin-top:20px;">
-        <h3>📸 交換禮物照片牆</h3>
+        <div class="row" style="justify-content:space-between; align-items:center;">
+          <h3 style="margin:0;">📸 交換禮物照片牆</h3>
+          <button type="button" class="success" onclick="exportPolaroidCollage()">🎄 匯出聖誕拍立得合照（可列印）</button>
+        </div>
         <div id="photoWall" class="photo-wall">
           <p style="color:#64748b;">還沒有留念照片，等抽籤開始後被選中的人會跳出相機拍照！</p>
         </div>
@@ -1515,17 +1521,8 @@
       document.getElementById('giftPhotoInput').value = '';
       document.getElementById('photoModal').classList.remove('hidden');
 
-      // 依預先排好的順位表單向推進，避免形成封閉迴圈
-      const queue = Array.isArray(state.giftDrawQueue) && state.giftDrawQueue.length
-        ? state.giftDrawQueue
-        : state.players.map(p => p.id);
-      const nextIdx = (Number(state.giftDrawIndex) || 0) + 1;
-      state.giftDrawIndex = nextIdx;
-      if (nextIdx < queue.length) {
-        state.giftTurnPlayerId = queue[nextIdx];
-      } else {
-        state.giftTurnPlayerId = null;
-      }
+      // 不再於選完當下立刻跳到下一位，也不覆蓋照片彈窗；
+      // 保留目前抽到的配對狀態，等待使用者選擇「上傳到照片牆」或「略過」後，手動決定何時按「下一位」
       saveAndBroadcast();
     }
     let pendingGiftPhotoDataUrl = '';
@@ -1583,10 +1580,178 @@
       closePhotoModal();
       saveAndBroadcast();
     }
+    function advanceGiftTurn() {
+      const queue = Array.isArray(state.giftDrawQueue) && state.giftDrawQueue.length
+        ? state.giftDrawQueue
+        : state.players.map(p => p.id);
+      if (!queue.length) return;
+      const nextIdx = (Number(state.giftDrawIndex) || 0) + 1;
+      state.giftDrawIndex = nextIdx;
+      if (nextIdx < queue.length) {
+        state.giftTurnPlayerId = queue[nextIdx];
+      } else {
+        state.giftTurnPlayerId = null;
+      }
+      saveAndBroadcast();
+    }
+
+    function openPhotoModalForOwner(ownerId) {
+      const owner = state.players.find(x => x.id === ownerId);
+      if (!owner) return;
+      const pickerName = owner.pickedByName || '神秘玩家';
+      const existing = (state.photoWall || []).find(ph => ph.ownerName === owner.name && ph.pickerName === pickerName);
+      editingPhotoId = existing ? existing.id : null;
+      currentPhotoContext = { ownerName: owner.name, pickerName };
+      document.getElementById('photoModalDesc').textContent = existing
+        ? `重新拍攝：${pickerName} 抽到「${owner.name}」的禮物`
+        : `上傳照片：${pickerName} 抽到「${owner.name}」的禮物`;
+      resetGiftPhotoInputs();
+      if (existing && existing.photoData) {
+        pendingGiftPhotoDataUrl = existing.photoData;
+        const prev = document.getElementById('giftPhotoPreview');
+        if (prev) {
+          prev.src = existing.photoData;
+          prev.classList.remove('hidden');
+        }
+      }
+      document.getElementById('photoModal').classList.remove('hidden');
+    }
+
     function closePhotoModal() {
       editingPhotoId = null;
       resetGiftPhotoInputs();
       document.getElementById('photoModal').classList.add('hidden');
+      // 點選「略過」不自動跳下一個人，保留在目前進度方便一個個點選要不要上傳
+    }
+
+    // ======== 匯出聖誕氛圍拍立得合照（Canvas 合成 PNG，可直接列印） ========
+    async function exportPolaroidCollage() {
+      const photos = Array.isArray(state.photoWall) ? state.photoWall : [];
+      if (!photos.length) {
+        return alert('照片牆目前還是空的喔！先拍幾張交換禮物照片再匯出吧～');
+      }
+
+      const loadImg = (src) => new Promise((resolve) => {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = src;
+      });
+
+      const cols = photos.length === 1 ? 1 : (photos.length <= 4 ? 2 : 3);
+      const rows = Math.ceil(photos.length / cols);
+      const cardW = 360;
+      const cardH = 430;
+      const pad = 42;
+      const gap = 36;
+      const headerH = 170;
+      const footerH = 90;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = pad * 2 + cols * cardW + (cols - 1) * gap;
+      canvas.height = headerH + rows * cardH + (rows - 1) * gap + footerH;
+      const ctx = canvas.getContext('2d');
+
+      // 聖誕深松綠漸層背景
+      const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      grad.addColorStop(0, '#14532d');
+      grad.addColorStop(0.5, '#0f3d23');
+      grad.addColorStop(1, '#052e16');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // 背景雪花點綴
+      ctx.fillStyle = 'rgba(255,255,255,0.45)';
+      for (let i = 0; i < 120; i++) {
+        const sx = Math.random() * canvas.width;
+        const sy = Math.random() * canvas.height;
+        const sr = 1.5 + Math.random() * 3.5;
+        ctx.beginPath();
+        ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 頂部聖誕裝飾邊框
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(18, 18, canvas.width - 36, canvas.height - 36);
+
+      // 標題文字
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#facc15';
+      ctx.font = 'bold 46px "Microsoft JhengHei", "PingFang TC", sans-serif';
+      ctx.fillText('🎄 MERRY CHRISTMAS 2026 🎁', canvas.width / 2, 92);
+      ctx.fillStyle = '#fef3c7';
+      ctx.font = 'bold 26px "Microsoft JhengHei", "PingFang TC", sans-serif';
+      ctx.fillText(`${state.room || 'XMAS2026'} 交換禮物拍立得紀念牆（共 ${photos.length} 組）`, canvas.width / 2, 138);
+
+      // 逐張繪製拍立得卡片
+      for (let i = 0; i < photos.length; i++) {
+        const ph = photos[i];
+        const col = i % cols;
+        const row = Math.floor(i / cols);
+        const cx = pad + col * (cardW + gap) + cardW / 2;
+        const cy = headerH + row * (cardH + gap) + cardH / 2;
+        const angle = ((i % 2 === 0 ? -1 : 1) * (1.2 + (i % 3) * 0.6)) * Math.PI / 180;
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(angle);
+
+        // 陰影 + 拍立得白底
+        ctx.shadowColor = 'rgba(0,0,0,0.45)';
+        ctx.shadowBlur = 18;
+        ctx.shadowOffsetY = 8;
+        ctx.fillStyle = '#fffdf7';
+        ctx.fillRect(-cardW / 2, -cardH / 2, cardW, cardH);
+
+        ctx.shadowColor = 'transparent';
+        // 上方紅色紙膠帶裝飾
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(220,38,38,0.82)' : 'rgba(250,204,21,0.85)';
+        ctx.fillRect(-44, -cardH / 2 - 12, 88, 22);
+
+        // 照片區域
+        const imgX = -cardW / 2 + 20;
+        const imgY = -cardH / 2 + 24;
+        const imgSize = cardW - 40;
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(imgX, imgY, imgSize, imgSize);
+
+        const img = await loadImg(ph.photoData);
+        if (img) {
+          // cover 裁切置中
+          const scale = Math.max(imgSize / img.width, imgSize / img.height);
+          const sw = imgSize / scale;
+          const sh = imgSize / scale;
+          const sx = (img.width - sw) / 2;
+          const sy = (img.height - sh) / 2;
+          ctx.drawImage(img, sx, sy, sw, sh, imgX, imgY, imgSize, imgSize);
+        }
+
+        // 拍立得底部文字
+        ctx.fillStyle = '#1f2937';
+        ctx.font = 'bold 21px "Microsoft JhengHei", "PingFang TC", sans-serif';
+        ctx.fillText(`${ph.pickerName} ➔ ${ph.ownerName}`, 0, cardH / 2 - 42);
+        ctx.fillStyle = '#b91c1c';
+        ctx.font = 'bold 16px "Microsoft JhengHei", "PingFang TC", sans-serif';
+        ctx.fillText('★ 交換禮物快樂 ★', 0, cardH / 2 - 16);
+
+        ctx.restore();
+      }
+
+      // 頁尾文字
+      ctx.fillStyle = 'rgba(254,243,199,0.88)';
+      ctx.font = 'bold 20px "Microsoft JhengHei", "PingFang TC", sans-serif';
+      ctx.fillText('台灣品牌 Logo 猜猜樂＆聖誕交換禮物派對', canvas.width / 2, canvas.height - 38);
+
+      // 下載 PNG
+      const link = document.createElement('a');
+      link.download = `XMAS-Polaroid-${state.room || '2026'}.png`;
+      link.href = canvas.toDataURL('image/png');
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
     }
 
     // ======== 畫面渲染 ========
@@ -1735,7 +1900,10 @@
                 ? '<em>🔒 管理者已隱藏這份描述</em>'
                 : p.giftAnswers.map((a, i) => `<div><strong>${i + 1}.</strong> ${a}</div>`).join('')}
             </div>
-            ${!p.giftPicked ? `<button style="width:100%;" onclick="pickGift('${p.id}')">選這一份！</button>` : `<div style="font-size:0.82rem;color:#475569;font-weight:700;">🎁 歸屬：${p.pickedByName || '已抽走'}</div>`}
+            ${!p.giftPicked
+              ? `<button style="width:100%;" onclick="pickGift('${p.id}')">選這一份！</button>`
+              : `<div style="font-size:0.82rem;color:#475569;font-weight:700;margin-bottom:6px;">🎁 歸屬：${p.pickedByName || '已抽走'}</div>
+                 <button type="button" class="secondary" style="color:#1f2937;width:100%;padding:6px 8px;font-size:0.82rem;" onclick="openPhotoModalForOwner('${p.id}')">📷 上傳 / 補拍這組照片</button>`}
           </div>`).join('');
 
       document.getElementById('photoWall').innerHTML = state.photoWall.length
