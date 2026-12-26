@@ -351,8 +351,14 @@
           <label>房間代碼（同場次的大家輸入一樣的代碼）</label>
           <input id="roomCodeInput" value="XMAS2026" />
 
-          <label>拍照或上傳頭像（支援 JPG / PNG / WebP）</label>
-          <input id="avatarInput" type="file" accept="image/*" capture="user" />
+          <label>頭像設定（可拍照、選相簿/本機，或直接挑預設頭像）</label>
+          <div class="row" style="gap:8px; margin-bottom:8px;">
+            <button type="button" class="secondary" style="color:#1f2937; flex:1;" onclick="document.getElementById('avatarCameraInput').click()">📷 拍照</button>
+            <button type="button" class="secondary" style="color:#1f2937; flex:1;" onclick="document.getElementById('avatarInput').click()">🖼️ 相簿 / 本機檔案</button>
+          </div>
+          <input id="avatarCameraInput" type="file" accept="image/*" capture="user" class="hidden" />
+          <input id="avatarInput" type="file" accept="image/*" class="hidden" />
+          <div id="defaultAvatarsRow" style="display:flex; flex-wrap:wrap; gap:8px; margin:8px 0;"></div>
 
           <div class="row" style="margin-top:16px;">
             <button onclick="joinGame()">✅ 加入派對</button>
@@ -519,8 +525,13 @@
           <label>提示文字（可留空）</label>
           <input id="qHintInput" placeholder="例如：台灣超常見的連鎖超市" />
 
-          <label>上傳品牌 Logo 圖片</label>
-          <input id="qImageInput" type="file" accept="image/*" />
+          <label>品牌 Logo 圖片（可拍照或選相簿/本機檔案）</label>
+          <div class="row" style="gap:8px; margin-bottom:6px;">
+            <button type="button" class="secondary" style="color:#1f2937; flex:1;" onclick="document.getElementById('qImageCameraInput').click()">📷 拍照</button>
+            <button type="button" class="secondary" style="color:#1f2937; flex:1;" onclick="document.getElementById('qImageInput').click()">🖼️ 相簿 / 本機檔案</button>
+          </div>
+          <input id="qImageCameraInput" type="file" accept="image/*" capture="environment" class="hidden" />
+          <input id="qImageInput" type="file" accept="image/*" class="hidden" />
 
           <div class="row">
             <div style="flex:1;">
@@ -573,8 +584,13 @@
                 <input id="themeAccent" type="color" value="#facc15" />
               </div>
             </div>
-            <label>上傳背景圖片（選填）</label>
-            <input id="themeBgInput" type="file" accept="image/*" />
+            <label>背景圖片（選填，可拍照或選相簿/本機檔案）</label>
+            <div class="row" style="gap:8px; margin-bottom:6px;">
+              <button type="button" class="secondary" style="color:#1f2937; flex:1;" onclick="document.getElementById('themeBgCameraInput').click()">📷 拍照</button>
+              <button type="button" class="secondary" style="color:#1f2937; flex:1;" onclick="document.getElementById('themeBgInput').click()">🖼️ 相簿 / 本機檔案</button>
+            </div>
+            <input id="themeBgCameraInput" type="file" accept="image/*" capture="environment" class="hidden" />
+            <input id="themeBgInput" type="file" accept="image/*" class="hidden" />
             <label>上傳系統背景音樂（MP3 / WAV / OGG）</label>
             <input id="bgmUploadInput" type="file" accept="audio/*" />
             <button style="margin-top:10px;" onclick="applyThemeSettings()">✨ 套用主題設定</button>
@@ -611,7 +627,13 @@
     <div class="panel" style="max-width:360px; text-align:center;">
       <h3>📸 交換禮物留念拍照！</h3>
       <p id="photoModalDesc" style="font-weight:700;"></p>
-      <input id="giftPhotoInput" type="file" accept="image/*" capture="user" />
+      <img id="giftPhotoPreview" class="avatar-lg hidden" style="border-radius:12px; width:140px; height:140px; margin:8px auto;" alt="照片預覽" />
+      <div class="row" style="gap:8px; justify-content:center; margin:8px 0;">
+        <button type="button" class="secondary" style="color:#1f2937; flex:1;" onclick="document.getElementById('giftPhotoCameraInput').click()">📷 拍照</button>
+        <button type="button" class="secondary" style="color:#1f2937; flex:1;" onclick="document.getElementById('giftPhotoInput').click()">🖼️ 相簿 / 本機檔案</button>
+      </div>
+      <input id="giftPhotoCameraInput" type="file" accept="image/*" capture="environment" class="hidden" />
+      <input id="giftPhotoInput" type="file" accept="image/*" class="hidden" />
       <div class="row" style="justify-content:center; margin-top:14px;">
         <button class="success" onclick="saveGiftPhoto()">上傳到照片牆</button>
         <button class="secondary" style="color:#1f2937;" onclick="closePhotoModal()">略過</button>
@@ -918,13 +940,46 @@
       });
     }
 
+    // ======== 預設頭像清單（供不想拍照的玩家快速選擇） ========
+    const defaultAvatars = [
+      { label: '聖誕樹', bg: '#166534', icon: '🎄' },
+      { label: '聖誕老人', bg: '#dc2626', icon: '🎅' },
+      { label: '麋鹿', bg: '#92400e', icon: '🦌' },
+      { label: '雪人', bg: '#0284c7', icon: '⛄' },
+      { label: '薑餅人', bg: '#b45309', icon: '🍪' },
+      { label: '企鵝', bg: '#1e293b', icon: '🐧' },
+      { label: '柴犬', bg: '#d97706', icon: '🐶' },
+      { label: '貓咪', bg: '#7c3aed', icon: '🐱' }
+    ].map(item => ({
+      ...item,
+      src: 'data:image/svg+xml;utf8,' + encodeURIComponent(
+        `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><rect width="120" height="120" fill="${item.bg}"/><text x="60" y="76" font-size="60" text-anchor="middle">${item.icon}</text></svg>`
+      )
+    }));
+
+    function renderDefaultAvatars() {
+      const row = document.getElementById('defaultAvatarsRow');
+      if (!row) return;
+      row.innerHTML = defaultAvatars.map((av, idx) =>
+        `<img src="${av.src}" alt="${av.label}" title="${av.label}" onclick="selectDefaultAvatar(${idx})" style="width:44px;height:44px;border-radius:50%;cursor:pointer;border:2px solid #cbd5e1;object-fit:cover;" />`
+      ).join('');
+    }
+
+    function selectDefaultAvatar(idx) {
+      const av = defaultAvatars[idx];
+      if (!av) return;
+      document.getElementById('avatarPreview').src = av.src;
+    }
+
     // ======== 玩家加入 ========
-    document.getElementById('avatarInput').addEventListener('change', async (e) => {
-      if (e.target.files[0]) {
+    async function handleAvatarFileChange(e) {
+      if (e.target.files && e.target.files[0]) {
         const dataUrl = await compressImageFile(e.target.files[0], 240);
         document.getElementById('avatarPreview').src = dataUrl;
       }
-    });
+    }
+    document.getElementById('avatarInput').addEventListener('change', handleAvatarFileChange);
+    document.getElementById('avatarCameraInput').addEventListener('change', handleAvatarFileChange);
 
     function joinGame() {
       const name = document.getElementById('playerNameInput').value.trim();
@@ -1247,13 +1302,15 @@
     ['cropXInput', 'cropYInput', 'cropZoomInput', 'zoomStepInput', 'qStepsInput', 'previewStepInput'].forEach(id => {
       document.getElementById(id).addEventListener('input', updateCropPreview);
     });
-    document.getElementById('qImageInput').addEventListener('change', async (e) => {
-      if (e.target.files[0]) {
+    async function handleQuestionImageChange(e) {
+      if (e.target.files && e.target.files[0]) {
         pendingUploadImage = await compressImageFile(e.target.files[0], 600);
         document.getElementById('adminPreviewImg').src = pendingUploadImage;
         updateCropPreview();
       }
-    });
+    }
+    document.getElementById('qImageInput').addEventListener('change', handleQuestionImageChange);
+    document.getElementById('qImageCameraInput').addEventListener('change', handleQuestionImageChange);
 
     function editQuestion(id) {
       const q = state.questions.find(item => item.id === id);
@@ -1337,11 +1394,13 @@
     }
 
     // ======== 主題顏色、背景圖、背景音樂 ========
-    document.getElementById('themeBgInput').addEventListener('change', async (e) => {
-      if (e.target.files[0]) {
+    async function handleThemeBgChange(e) {
+      if (e.target.files && e.target.files[0]) {
         state.theme.bgData = await compressImageFile(e.target.files[0], 1280);
       }
-    });
+    }
+    document.getElementById('themeBgInput').addEventListener('change', handleThemeBgChange);
+    document.getElementById('themeBgCameraInput').addEventListener('change', handleThemeBgChange);
     document.getElementById('bgmUploadInput').addEventListener('change', (e) => {
       const file = e.target.files[0];
       if (!file) return;
@@ -1469,19 +1528,48 @@
       }
       saveAndBroadcast();
     }
+    let pendingGiftPhotoDataUrl = '';
+    async function handleGiftPhotoChange(e) {
+      if (e.target.files && e.target.files[0]) {
+        pendingGiftPhotoDataUrl = await compressImageFile(e.target.files[0], 420);
+        const prev = document.getElementById('giftPhotoPreview');
+        if (prev) {
+          prev.src = pendingGiftPhotoDataUrl;
+          prev.classList.remove('hidden');
+        }
+      }
+    }
+    document.getElementById('giftPhotoInput').addEventListener('change', handleGiftPhotoChange);
+    document.getElementById('giftPhotoCameraInput').addEventListener('change', handleGiftPhotoChange);
+
+    function resetGiftPhotoInputs() {
+      pendingGiftPhotoDataUrl = '';
+      document.getElementById('giftPhotoInput').value = '';
+      document.getElementById('giftPhotoCameraInput').value = '';
+      const prev = document.getElementById('giftPhotoPreview');
+      if (prev) {
+        prev.src = '';
+        prev.classList.add('hidden');
+      }
+    }
     function retakeGiftPhoto(photoId) {
       const target = (state.photoWall || []).find(ph => String(ph.id) === String(photoId));
       if (!target) return;
       editingPhotoId = target.id;
       currentPhotoContext = { ownerName: target.ownerName, pickerName: target.pickerName };
       document.getElementById('photoModalDesc').textContent = `重新拍攝：${target.pickerName} 抽到「${target.ownerName}」的禮物`;
-      document.getElementById('giftPhotoInput').value = '';
+      resetGiftPhotoInputs();
       document.getElementById('photoModal').classList.remove('hidden');
     }
     async function saveGiftPhoto() {
-      const file = document.getElementById('giftPhotoInput').files[0];
-      let dataUrl = makeSvgLogo('#166534', '#facc15', '🎁', currentPhotoContext?.ownerName || '');
-      if (file) dataUrl = await compressImageFile(file, 420);
+      let dataUrl = pendingGiftPhotoDataUrl;
+      if (!dataUrl) {
+        const file = document.getElementById('giftPhotoCameraInput').files[0] || document.getElementById('giftPhotoInput').files[0];
+        if (file) dataUrl = await compressImageFile(file, 420);
+      }
+      if (!dataUrl) {
+        dataUrl = makeSvgLogo('#166534', '#facc15', '🎁', currentPhotoContext?.ownerName || '');
+      }
       if (editingPhotoId !== null) {
         const idx = state.photoWall.findIndex(ph => String(ph.id) === String(editingPhotoId));
         if (idx !== -1) {
@@ -1491,12 +1579,13 @@
         state.photoWall.unshift({ id: Date.now(), ...currentPhotoContext, photoData: dataUrl });
       }
       editingPhotoId = null;
-      document.getElementById('giftPhotoInput').value = '';
+      resetGiftPhotoInputs();
       closePhotoModal();
       saveAndBroadcast();
     }
     function closePhotoModal() {
       editingPhotoId = null;
+      resetGiftPhotoInputs();
       document.getElementById('photoModal').classList.add('hidden');
     }
 
@@ -1735,6 +1824,7 @@
 
     setInterval(updateTimerBadge, 500);
 
+    renderDefaultAvatars();
     initFirebaseSync();
     if (me && me.id) {
       document.getElementById('navJoinBtn').classList.add('hidden');
