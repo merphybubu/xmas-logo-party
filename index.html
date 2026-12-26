@@ -119,29 +119,29 @@
     .lb-item.top1 { background: #fef9c3; border: 2px solid #eab308; }
     .lb-score { margin-left: auto; font-weight: 800; color: var(--primary); }
 
-    /* 欠揍挑釁彈跳特效 */
+    /* 欠揍挑釁彈跳特效：改為不擋輸入框的頂部浮動吐司 */
     .taunt-overlay {
-      position: fixed; inset: 0; z-index: 99;
-      background: rgba(0,0,0,0.65); display: flex;
-      flex-direction: column; align-items: center; justify-content: center;
-      text-align: center; padding: 20px;
+      position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
+      z-index: 99; pointer-events: none;
+      display: flex; flex-direction: column; align-items: center;
+      text-align: center; padding: 0 12px; width: min(94vw, 440px);
     }
     @keyframes tauntBounce {
-      0% { transform: scale(0.2) rotate(-20deg); opacity: 0; }
-      45% { transform: scale(1.25) rotate(12deg); opacity: 1; }
-      70% { transform: scale(0.95) rotate(-10deg); }
-      100% { transform: scale(1.08) rotate(5deg); opacity: 1; }
+      0% { transform: translateY(-20px) scale(0.85) rotate(-4deg); opacity: 0; }
+      55% { transform: translateY(4px) scale(1.04) rotate(2deg); opacity: 1; }
+      100% { transform: translateY(0) scale(1) rotate(0deg); opacity: 1; }
     }
     .taunt-card {
       background: linear-gradient(135deg, #fef08a, #f97316);
-      color: #111827; padding: 28px 34px; border-radius: 28px;
-      border: 6px solid #fff; max-width: 380px;
-      animation: tauntBounce 0.55s cubic-bezier(.2,1.4,.3,1) forwards;
-      box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+      color: #111827; padding: 12px 18px; border-radius: 20px;
+      border: 3px solid #fff; width: 100%;
+      display: flex; align-items: center; gap: 12px; text-align: left;
+      animation: tauntBounce 0.45s cubic-bezier(.2,1.4,.3,1) forwards;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.38);
     }
     .taunt-card img {
-      width: 120px; height: 120px; border-radius: 50%; object-fit: cover;
-      border: 5px solid #dc2626; margin-bottom: 10px;
+      width: 52px; height: 52px; border-radius: 50%; object-fit: cover;
+      border: 3px solid #dc2626; flex-shrink: 0;
     }
 
     /* 頒獎台 */
@@ -430,6 +430,8 @@
         </div>
         <div id="rouletteDisplay" class="roulette-box">等待所有玩家完成禮物描述...</div>
         <p id="giftTurnStatus" style="font-weight:800; color:#b91c1c; text-align:center;"></p>
+        <div id="giftProgressList" style="margin:10px 0 14px; display:flex; flex-wrap:wrap; gap:8px; justify-content:center;"></div>
+        <div id="giftMatchLog" style="margin:10px 0 14px; padding:10px 14px; border-radius:12px; background:#f8fafc; border:1.5px solid #cbd5e1; font-size:0.92rem;"></div>
         <div id="giftCardsGrid" class="gift-grid"></div>
       </div>
 
@@ -592,14 +594,15 @@
     </section>
   </main>
 
-  <!-- 欠揍挑釁彈跳視窗 -->
-  <div id="tauntOverlay" class="taunt-overlay hidden" onclick="this.classList.add('hidden')">
+  <!-- 欠揍挑釁浮動吐司（不擋輸入框、不洩漏答案） -->
+  <div id="tauntOverlay" class="taunt-overlay hidden">
     <div class="taunt-card">
-      <div style="font-size:2rem;">😎🎉</div>
       <img id="tauntAvatar" src="" alt="贏家頭像" />
-      <h2 id="tauntTitle" style="margin:6px 0;"></h2>
-      <p id="tauntLine" style="font-weight:800; font-size:1.1rem; margin:6px 0;"></p>
-      <p style="font-size:0.85rem; opacity:0.8;">（點擊畫面任意處關閉）</p>
+      <div style="flex:1; min-width:0;">
+        <div id="tauntTitle" style="font-weight:900; font-size:1rem; line-height:1.25;"></div>
+        <div id="tauntLine" style="font-weight:700; font-size:0.86rem; margin-top:3px; opacity:0.92;"></div>
+      </div>
+      <div style="font-size:1.3rem;">😎</div>
     </div>
   </div>
 
@@ -678,17 +681,32 @@
       questionEndTime: null,
       stepStartTime: Date.now(),
       giftQuestions: ['這個禮物的顏色是什麼？', '它適合什麼場合使用？', '用三個字形容收到它的人'],
+      giftDrawQueue: [],
+      giftDrawIndex: 0,
       giftTurnPlayerId: null,
       photoWall: [], // {id, ownerName, pickerName, photoData}
       theme: { primary: '#14532d', accent: '#facc15', bgData: '' }
     };
 
     let state = JSON.parse(localStorage.getItem('xmas_logo_state') || 'null') || defaultState;
-    let me = JSON.parse(localStorage.getItem('xmas_me') || sessionStorage.getItem('xmas_me') || 'null');
+    function readSavedMe() {
+      try {
+        const raw = localStorage.getItem('xmas_me') || sessionStorage.getItem('xmas_me');
+        if (raw) return JSON.parse(raw);
+      } catch {}
+      try {
+        if (window.name && window.name.startsWith('XMAS_ME:')) {
+          return JSON.parse(window.name.slice('XMAS_ME:'.length));
+        }
+      } catch {}
+      return null;
+    }
+    let me = readSavedMe();
     let adminLoggedIn = false;
     let pendingUploadImage = '';
     let editingQuestionId = null;
     let currentPhotoContext = null;
+    let editingPhotoId = null;
 
     // ======== Firebase Realtime Database 跨裝置連線設定 ========
     // 請將 databaseURL 換成你在 Firebase 建立 Realtime Database 後看到的網址
@@ -822,12 +840,16 @@
       '「這題這麼簡單，大家是在讓我的嗎？🤣」',
       '「速度太慢啦！聖誕老公公送禮物都比你們快！🎄」'
     ];
-    function showTaunt(name, avatar, pts, title) {
+    let tauntHideTimer = null;
+    function showTaunt(name, avatar, pts) {
       playTauntSound();
       document.getElementById('tauntAvatar').src = avatar || '';
-      document.getElementById('tauntTitle').textContent = `${name} 答對了！+${pts} 分（${title}）`;
+      document.getElementById('tauntTitle').textContent = `🎉 ${name} 答對了！+${pts} 分`;
       document.getElementById('tauntLine').textContent = tauntLines[Math.floor(Math.random() * tauntLines.length)];
-      document.getElementById('tauntOverlay').classList.remove('hidden');
+      const ov = document.getElementById('tauntOverlay');
+      ov.classList.remove('hidden');
+      if (tauntHideTimer) clearTimeout(tauntHideTimer);
+      tauntHideTimer = setTimeout(() => ov.classList.add('hidden'), 2600);
     }
 
     // ======== 頁籤切換 ========
@@ -919,8 +941,9 @@
         p.name = name; p.avatar = avatar;
       }
       me = { id: p.id, name: p.name };
-      localStorage.setItem('xmas_me', JSON.stringify(me));
-      sessionStorage.setItem('xmas_me', JSON.stringify(me));
+      try { localStorage.setItem('xmas_me', JSON.stringify(me)); } catch {}
+      try { sessionStorage.setItem('xmas_me', JSON.stringify(me)); } catch {}
+      try { window.name = 'XMAS_ME:' + JSON.stringify(me); } catch {}
       sessionStorage.removeItem('xmas_cleared_notice');
       document.getElementById('joinStatus').textContent = `歡迎 ${name} 加入房間 ${room}！`;
       if (db) bindRoomListeners(room);
@@ -1099,6 +1122,8 @@
     function clearAllPlayers() {
       if (!confirm('確定要刪除本場次所有參與者資料嗎？大家重新加入將會是 NEW GAME！')) return;
       state.players = [];
+      state.giftDrawQueue = [];
+      state.giftDrawIndex = 0;
       state.giftTurnPlayerId = null;
       state.photoWall = [];
       state.solvedByIds = [];
@@ -1132,18 +1157,60 @@
       if (!guess) return;
       const valid = [q.title, ...(q.aliases || [])].map(norm);
       if (valid.includes(guess)) {
-        const orderRank = state.solvedByIds.length; // 0 為第 1 名，1 為第 2 名...
-        const rankFactor = Math.max(0.1, 1 - orderRank * 0.1);
-        const earned = Math.max(10, Math.round(q.maxPoints * rankFactor));
+        const cleanRoom = (state.room || 'XMAS2026').replace(/[.#$\[\]]/g, '_');
+        const currentMe = me;
+        const meLocal = state.players.find(x => x.id === currentMe.id) || { id: currentMe.id, name: currentMe.name, avatar: document.getElementById('avatarPreview').src, score: 0, giftAnswers: null, giftHidden: false, giftPicked: false };
 
-        const p = state.players.find(x => x.id === me.id);
-        if (p) p.score += earned;
-        state.solvedByIds.push(me.id);
-        if (!state.questionSolvedBy) state.questionSolvedBy = p ? p.name : me.name;
+        let earned = Math.max(10, Math.round(q.maxPoints * Math.max(0.1, 1 - (state.solvedByIds || []).length * 0.1)));
+
+        const applyScoreTx = (roomState) => {
+          const base = roomState && typeof roomState === 'object' ? { ...roomState } : { ...state };
+          const solved = Array.isArray(base.solvedByIds) ? [...base.solvedByIds] : [];
+          if (solved.includes(currentMe.id)) return roomState;
+          const rank = solved.length;
+          const factor = Math.max(0.1, 1 - rank * 0.1);
+          earned = Math.max(10, Math.round(q.maxPoints * factor));
+          solved.push(currentMe.id);
+          base.solvedByIds = solved;
+          if (!base.questionSolvedBy) base.questionSolvedBy = meLocal.name;
+
+          const playersArr = Array.isArray(base.players)
+            ? base.players.map(pl => ({ ...pl }))
+            : (base.players && typeof base.players === 'object' ? Object.values(base.players).map(pl => ({ ...pl })) : []);
+          let target = playersArr.find(pl => pl && pl.id === currentMe.id);
+          if (!target) {
+            target = { ...meLocal, score: 0 };
+            playersArr.push(target);
+          }
+          target.score = Number(target.score || 0) + earned;
+          base.players = playersArr;
+          return base;
+        };
+
         document.getElementById('answerInput').value = '';
-        document.getElementById('answerFeedback').textContent = `🎉 答對了！獲得 +${earned} 分（已鎖定作答）！`;
-        saveAndBroadcast();
-        broadcastTaunt(p ? p.name : me.name, p ? p.avatar : '', earned, q.title);
+        if (db) {
+          db.ref('rooms/' + cleanRoom + '/state').transaction(applyScoreTx, (err, committed, snap) => {
+            if (!err && committed && snap && snap.val()) {
+              state = { ...defaultState, ...snap.val() };
+              localStorage.setItem('xmas_logo_state', JSON.stringify(state));
+            } else if (!committed) {
+              // 備援：若無痕/LINE 交易被中止，仍在本機與節點補記分
+              const p = state.players.find(x => x.id === currentMe.id);
+              if (p) p.score = Number(p.score || 0) + earned;
+              state.solvedByIds = Array.from(new Set([...(state.solvedByIds || []), currentMe.id]));
+              saveAndBroadcast();
+            }
+            const winner = (state.players || []).find(x => x.id === currentMe.id) || meLocal;
+            document.getElementById('answerFeedback').textContent = `🎉 答對了！獲得 +${earned} 分（已鎖定作答）！`;
+            renderAll();
+            broadcastTaunt(winner.name, winner.avatar, earned);
+          });
+        } else {
+          state = applyScoreTx(state);
+          saveAndBroadcast();
+          document.getElementById('answerFeedback').textContent = `🎉 答對了！獲得 +${earned} 分（已鎖定作答）！`;
+          broadcastTaunt(meLocal.name, meLocal.avatar, earned);
+        }
       } else {
         document.getElementById('answerFeedback').textContent = '❌ 差一點點！再觀察看看或等下一段放大！';
       }
@@ -1299,13 +1366,38 @@
     }
     function submitGiftAnswers() {
       if (!me) return alert('請先到「加入遊戲」取名加入！');
-      const p = state.players.find(x => x.id === me.id);
-      if (!p) return;
       const answers = state.giftQuestions.map((_, i) => (document.getElementById('giftAns_' + i)?.value || '').trim());
       if (answers.some(a => !a)) return alert('請把每一題描述都填完喔！');
-      p.giftAnswers = answers;
-      document.getElementById('giftFormStatus').textContent = '✅ 已送出！等大家填完就能抽籤囉！';
-      saveAndBroadcast();
+
+      const cleanRoom = (state.room || 'XMAS2026').replace(/[.#$\[\]]/g, '_');
+      const applyToPlayers = (playersList) => {
+        const arr = Array.isArray(playersList) ? [...playersList] : Object.values(playersList || {});
+        let p = arr.find(x => x && x.id === me.id);
+        if (!p) {
+          p = { id: me.id, name: me.name || '玩家', avatar: document.getElementById('avatarPreview').src, score: 0, giftAnswers: answers, giftHidden: false, giftPicked: false };
+          arr.push(p);
+        } else {
+          p.giftAnswers = answers;
+        }
+        return arr;
+      };
+
+      state.players = applyToPlayers(state.players);
+      localStorage.setItem('xmas_logo_state', JSON.stringify(state));
+
+      if (db) {
+        const playersRef = db.ref('rooms/' + cleanRoom + '/state/players');
+        playersRef.transaction((current) => applyToPlayers(current), (err, committed, snap) => {
+          if (!err && committed && snap && snap.val()) {
+            state.players = Array.isArray(snap.val()) ? snap.val() : Object.values(snap.val());
+          }
+          document.getElementById('giftFormStatus').textContent = '✅ 已送出！等大家填完就能抽籤囉！';
+          renderAll();
+        });
+      } else {
+        saveAndBroadcast();
+        document.getElementById('giftFormStatus').textContent = '✅ 已送出！等大家填完就能抽籤囉！';
+      }
     }
     function toggleGiftHidden(playerId) {
       const p = state.players.find(x => x.id === playerId);
@@ -1314,18 +1406,33 @@
     function hostTriggerGiftDraw() {
       const allReady = state.players.length > 0 && state.players.every(p => p.giftAnswers && p.giftAnswers.length);
       if (!allReady) return alert('要等本場次「所有玩家」都填完禮物問題才能開始抽籤喔！');
+      // 重設所有禮物領取狀態，並產生公開且不重複的隨機抽籤順位佇列
+      state.players.forEach(p => {
+        p.giftPicked = false;
+        p.pickedByName = '';
+      });
+      const queue = state.players.map(p => p.id);
+      for (let i = queue.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [queue[i], queue[j]] = [queue[j], queue[i]];
+      }
+      state.giftDrawQueue = queue;
+      state.giftDrawIndex = 0;
+      state.giftTurnPlayerId = null;
       switchTab('gift');
       const box = document.getElementById('rouletteDisplay');
       let ticks = 0;
       const spin = setInterval(() => {
         const rand = state.players[Math.floor(Math.random() * state.players.length)];
-        box.textContent = `🎰 輪轉抽籤中：${rand.name} ...`;
+        box.textContent = `🎰 洗牌排定順位中：${rand.name} ...`;
         ticks++;
-        if (ticks >= 16) {
+        if (ticks >= 14) {
           clearInterval(spin);
-          const chosen = state.players[Math.floor(Math.random() * state.players.length)];
-          state.giftTurnPlayerId = chosen.id;
-          box.textContent = `🎉 恭喜第一位：${chosen.name}！請選一份禮物描述！`;
+          state.giftTurnPlayerId = state.giftDrawQueue[0] || null;
+          const first = state.players.find(p => p.id === state.giftTurnPlayerId);
+          box.textContent = first
+            ? `🎉 抽籤順位已確定！第一位：${first.name}！請選一份禮物描述！`
+            : '🎉 抽籤順位已確定！';
           saveAndBroadcast();
         }
       }, 110);
@@ -1335,23 +1442,63 @@
       const picker = state.players.find(x => x.id === state.giftTurnPlayerId);
       const owner = state.players.find(x => x.id === ownerId);
       if (!owner || owner.giftPicked) return;
+
+      const remainingGifts = state.players.filter(p => p.giftAnswers && p.giftAnswers.length && !p.giftPicked);
+      if (picker && owner.id === picker.id && remainingGifts.length > 1) {
+        return alert('不能選到自己的禮物喔！請挑別人的描述～');
+      }
+
       owner.giftPicked = true;
+      owner.pickedByName = picker ? picker.name : '神秘玩家';
+      editingPhotoId = null;
       currentPhotoContext = { ownerName: owner.name, pickerName: picker ? picker.name : '神秘玩家' };
       document.getElementById('photoModalDesc').textContent = `${currentPhotoContext.pickerName} 選到了「${owner.name}」的禮物！快拍張照留念吧！`;
+      document.getElementById('giftPhotoInput').value = '';
       document.getElementById('photoModal').classList.remove('hidden');
-      state.giftTurnPlayerId = owner.id; // 接著換被抽到的人選下一個
+
+      // 依預先排好的順位表單向推進，避免形成封閉迴圈
+      const queue = Array.isArray(state.giftDrawQueue) && state.giftDrawQueue.length
+        ? state.giftDrawQueue
+        : state.players.map(p => p.id);
+      const nextIdx = (Number(state.giftDrawIndex) || 0) + 1;
+      state.giftDrawIndex = nextIdx;
+      if (nextIdx < queue.length) {
+        state.giftTurnPlayerId = queue[nextIdx];
+      } else {
+        state.giftTurnPlayerId = null;
+      }
       saveAndBroadcast();
+    }
+    function retakeGiftPhoto(photoId) {
+      const target = (state.photoWall || []).find(ph => String(ph.id) === String(photoId));
+      if (!target) return;
+      editingPhotoId = target.id;
+      currentPhotoContext = { ownerName: target.ownerName, pickerName: target.pickerName };
+      document.getElementById('photoModalDesc').textContent = `重新拍攝：${target.pickerName} 抽到「${target.ownerName}」的禮物`;
+      document.getElementById('giftPhotoInput').value = '';
+      document.getElementById('photoModal').classList.remove('hidden');
     }
     async function saveGiftPhoto() {
       const file = document.getElementById('giftPhotoInput').files[0];
       let dataUrl = makeSvgLogo('#166534', '#facc15', '🎁', currentPhotoContext?.ownerName || '');
       if (file) dataUrl = await compressImageFile(file, 420);
-      state.photoWall.unshift({ id: Date.now(), ...currentPhotoContext, photoData: dataUrl });
+      if (editingPhotoId !== null) {
+        const idx = state.photoWall.findIndex(ph => String(ph.id) === String(editingPhotoId));
+        if (idx !== -1) {
+          state.photoWall[idx] = { ...state.photoWall[idx], ...currentPhotoContext, photoData: dataUrl };
+        }
+      } else {
+        state.photoWall.unshift({ id: Date.now(), ...currentPhotoContext, photoData: dataUrl });
+      }
+      editingPhotoId = null;
       document.getElementById('giftPhotoInput').value = '';
       closePhotoModal();
       saveAndBroadcast();
     }
-    function closePhotoModal() { document.getElementById('photoModal').classList.add('hidden'); }
+    function closePhotoModal() {
+      editingPhotoId = null;
+      document.getElementById('photoModal').classList.add('hidden');
+    }
 
     // ======== 畫面渲染 ========
     function renderAll() {
@@ -1448,38 +1595,66 @@
           <div class="podium-block ${labels[i].cls}"><div>${labels[i].medal}</div><div>${p.score} 分</div></div>
         </div>` : '').join('');
 
-      // 交換禮物區
+      // 交換禮物區（保留本機正在輸入的文字，不被遠端同步洗掉）
       const qBox = document.getElementById('giftQuestionsContainer');
-      if (qBox.children.length !== state.giftQuestions.length) {
+      if (qBox.children.length !== state.giftQuestions.length * 2) {
+        const prevVals = state.giftQuestions.map((_, i) => document.getElementById('giftAns_' + i)?.value || '');
         qBox.innerHTML = state.giftQuestions.map((text, i) => `
           <label>${i + 1}. ${text}</label>
           <input id="giftAns_${i}" placeholder="請填寫你的禮物線索" />`).join('');
+        prevVals.forEach((v, i) => {
+          const el = document.getElementById('giftAns_' + i);
+          if (el && v) el.value = v;
+        });
       }
       const doneCount = state.players.filter(p => p.giftAnswers && p.giftAnswers.length).length;
       document.getElementById('giftReadyBadge').textContent = `完成進度：${doneCount} / ${state.players.length}`;
       const turnPlayer = state.players.find(p => p.id === state.giftTurnPlayerId);
+      const pickedCount = state.players.filter(p => p.giftPicked).length;
       document.getElementById('giftTurnStatus').textContent = turnPlayer
-        ? `👉 現在輪到「${turnPlayer.name}」選擇一份禮物描述！`
-        : '';
+        ? `👉 現在輪到「${turnPlayer.name}」選擇一份禮物描述！（進度：${pickedCount} / ${state.players.length} 份已抽走）`
+        : `進度：${pickedCount} / ${state.players.length} 份已抽走`;
+
+      const orderedQueueIds = (Array.isArray(state.giftDrawQueue) && state.giftDrawQueue.length)
+        ? state.giftDrawQueue
+        : state.players.map(p => p.id);
+      const currentDrawIdx = Number(state.giftDrawIndex) || 0;
+      document.getElementById('giftProgressList').innerHTML = orderedQueueIds.map((pid, idx) => {
+        const p = state.players.find(pl => pl.id === pid);
+        if (!p) return '';
+        const isCurrent = turnPlayer && p.id === turnPlayer.id;
+        const isDone = Array.isArray(state.giftDrawQueue) && state.giftDrawQueue.length > 0 && idx < currentDrawIdx;
+        const badgeCls = isCurrent ? 'gold' : (isDone ? '' : 'red');
+        const statusText = isCurrent ? '抽禮物中' : (isDone ? '已抽完' : '排隊待抽');
+        return `<span class="badge ${badgeCls}" style="display:inline-flex;align-items:center;gap:6px;">順位 ${idx + 1}：${p.name}（${statusText}）</span>`;
+      }).join('');
+
+      const matchedOwners = state.players.filter(p => p.giftPicked && p.pickedByName);
+      document.getElementById('giftMatchLog').innerHTML = matchedOwners.length
+        ? `<strong>📋 交換紀錄：</strong>` + matchedOwners.map(p =>
+            `<span class="badge" style="margin:2px 4px;">${p.pickedByName} → 選到 ${p.name} 的禮物</span>`
+          ).join('')
+        : '<strong>📋 交換紀錄：</strong>尚未有人選走禮物。';
 
       document.getElementById('giftCardsGrid').innerHTML = state.players
         .filter(p => p.giftAnswers && p.giftAnswers.length)
         .map((p, idx) => `
           <div class="gift-card ${p.giftPicked ? 'picked' : ''}">
-            <div class="badge ${p.giftPicked ? '' : 'red'}">禮物 #${idx + 1} ${p.giftPicked ? '（已抽走）' : ''}</div>
+            <div class="badge ${p.giftPicked ? '' : 'red'}">禮物 #${idx + 1} ${p.giftPicked ? `（${p.pickedByName || '已抽走'} 選走）` : ''}</div>
             <div style="margin:8px 0;font-size:0.9rem;">
               ${p.giftHidden
                 ? '<em>🔒 管理者已隱藏這份描述</em>'
                 : p.giftAnswers.map((a, i) => `<div><strong>${i + 1}.</strong> ${a}</div>`).join('')}
             </div>
-            ${!p.giftPicked ? `<button style="width:100%;" onclick="pickGift('${p.id}')">選這一份！</button>` : ''}
+            ${!p.giftPicked ? `<button style="width:100%;" onclick="pickGift('${p.id}')">選這一份！</button>` : `<div style="font-size:0.82rem;color:#475569;font-weight:700;">🎁 歸屬：${p.pickedByName || '已抽走'}</div>`}
           </div>`).join('');
 
       document.getElementById('photoWall').innerHTML = state.photoWall.length
         ? state.photoWall.map(ph => `
             <div class="photo-item">
-              <img src="${ph.photoData}" />
+              <img src="${ph.photoData}" style="cursor:pointer;" title="點擊重新拍攝" onclick="retakeGiftPhoto('${ph.id}')" />
               <div style="font-size:0.82rem;margin-top:6px;"><strong>${ph.pickerName}</strong> 抽到 <strong>${ph.ownerName}</strong> 的禮物</div>
+              <button class="secondary" style="color:#1f2937;padding:5px 8px;font-size:0.78rem;margin-top:6px;width:100%;" onclick="retakeGiftPhoto('${ph.id}')">📷 重新拍攝</button>
             </div>`).join('')
         : '<p style="color:#64748b;">還沒有留念照片，抽籤開始後就能拍照上傳囉！</p>';
 
